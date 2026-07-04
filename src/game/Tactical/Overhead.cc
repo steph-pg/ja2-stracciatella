@@ -5764,6 +5764,15 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 
 	CheckForEndOfBattle( FALSE );
 
+	// While the firer is still lit by his muzzle flash (turn-based combat; in realtime
+	// it is cleared just below), let the other teams look for him so they can spot him
+	// at the flash's extended sighting range. EndMuzzleFlash() (called later from the AI)
+	// keeps any sighting made here for the rest of the turn.
+	if ( (gTacticalStatus.uiFlags & INCOMBAT) && pSoldier && pSoldier->fMuzzleFlash )
+	{
+		HandleSight( *pSoldier, SIGHT_LOOK | SIGHT_RADIO );
+	}
+
 	// if we're in realtime, turn off the attacker's muzzle flash at this point
 	if ( !(gTacticalStatus.uiFlags & INCOMBAT) && pSoldier )
 	{
