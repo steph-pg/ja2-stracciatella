@@ -86,11 +86,36 @@ static void AICenterXY(INT16 sGridNo, FLOAT* pdX, FLOAT* pdY)
 }
 
 
+// Whether to score the tile by the stances its occupant could take instead of
+// their current one, so that it compares fairly with empty tiles.
+static bool IgnoreStanceAt(const SOLDIERTYPE* const target, INT16 const sGridNo, INT8 const bLevel)
+{
+	return target != NULL &&
+		IS_MERC_BODY_TYPE(target) && !target->bCollapsed &&
+		WhoIsThere2(sGridNo, bLevel) == target;
+}
+
+
+// An opponent is judged as if standing up to shoot, unless they cannot get up.
+static UINT16 ThreatAnimState(SOLDIERTYPE const& s)
+{
+	return s.bCollapsed ? s.usAnimState : (UINT16) STANDING;
+}
+
+
 static INT8 CalcWorstCTGTForPosition(SOLDIERTYPE* const pSoldier, const SOLDIERTYPE* const opponent, const INT16 sOppGridNo, const INT8 bLevel, const INT32 iMyAPsLeft)
 {
 	// When considering a gridno for cover, we want to take into account cover if we
 	// lie down, so we return the LOWEST chance to get through for that location.
 	INT8 bCubeLevel, bThisCTGT,bWorstCTGT = 100;
+
+	bool const fIgnoreStance = IgnoreStanceAt(opponent, sOppGridNo, bLevel);
+	if (fIgnoreStance)
+	{
+		// the current stance costs no APs
+		bWorstCTGT = SoldierToLocationChanceToGetThrough(pSoldier, sOppGridNo, bLevel, 0, opponent);
+		if (bWorstCTGT == 0) return 0;
+	}
 
 	for (bCubeLevel = 1; bCubeLevel <= 3; bCubeLevel++)
 	{
@@ -112,7 +137,9 @@ static INT8 CalcWorstCTGTForPosition(SOLDIERTYPE* const pSoldier, const SOLDIERT
 				break;
 		}
 
-		bThisCTGT = SoldierToLocationChanceToGetThrough(pSoldier, sOppGridNo, bLevel, bCubeLevel, opponent);
+		bThisCTGT = fIgnoreStance ?
+			SoldierToTileHeightChanceToGetThrough(pSoldier, sOppGridNo, bLevel, bCubeLevel) :
+			SoldierToLocationChanceToGetThrough(pSoldier, sOppGridNo, bLevel, bCubeLevel, opponent);
 		if (bThisCTGT < bWorstCTGT)
 		{
 			bWorstCTGT = bThisCTGT;
@@ -133,6 +160,7 @@ static INT8 CalcAverageCTGTForPosition(SOLDIERTYPE* const pSoldier, const SOLDIE
 	INT8  bCubeLevel;
 	INT32 iTotalCTGT       = 0;
 	INT32 bValidCubeLevels = 0;
+	bool const fIgnoreStance = IgnoreStanceAt(opponent, sOppGridNo, bLevel);
 
 	for (bCubeLevel = 1; bCubeLevel <= 3; bCubeLevel++)
 	{
@@ -153,7 +181,9 @@ static INT8 CalcAverageCTGTForPosition(SOLDIERTYPE* const pSoldier, const SOLDIE
 			default:
 				break;
 		}
-		iTotalCTGT += SoldierToLocationChanceToGetThrough(pSoldier, sOppGridNo, bLevel, bCubeLevel, opponent);
+		iTotalCTGT += fIgnoreStance ?
+			SoldierToTileHeightChanceToGetThrough(pSoldier, sOppGridNo, bLevel, bCubeLevel) :
+			SoldierToLocationChanceToGetThrough(pSoldier, sOppGridNo, bLevel, bCubeLevel, opponent);
 		bValidCubeLevels++;
 	}
 	iTotalCTGT /= bValidCubeLevels;
@@ -287,6 +317,15 @@ static INT32 CalcCoverValue(SOLDIERTYPE* pMe, INT16 sMyGridNo, INT32 iMyThreat, 
 	}
 
 
+	// Judge his ability to hit us as if he were standing, whatever stance he is in
+	// right now. An opponent who is currently crouched or prone behind cover has no
+	// line of fire at all, so he scores bHisCTGT ~ 0 against every candidate tile:
+	// cover stops telling the tiles apart and we settle for a spot that only suits
+	// our own shot. Meanwhile he stands up next turn, fires, and drops back down.
+	// Assuming his most dangerous stance picks a spot that still protects us then.
+	const UINT16 usHisRealAnimState = pHim->usAnimState;
+	pHim->usAnimState = ThreatAnimState(*pHim);
+
 	if (InWaterOrGas(pHim,sHisGridNo))
 	{
 		bHisActualCTGT = 0;
@@ -325,6 +364,9 @@ static INT32 CalcCoverValue(SOLDIERTYPE* pMe, INT16 sMyGridNo, INT32 iMyThreat, 
 		}
 	}
 
+	// done weighing his threat - give him his stance back
+	pHim->usAnimState = usHisRealAnimState;
+
 	// if my intended gridno is in water or gas, I can't attack at all from there
 	// here, for smoke, consider bad
 	if (InWaterGasOrSmoke(pMe,sMyGridNo))
@@ -344,9 +386,18 @@ static INT32 CalcCoverValue(SOLDIERTYPE* pMe, INT16 sMyGridNo, INT32 iMyThreat, 
 		// bMyCTGT = ChanceToGetThrough(pMe,sHisGridNo,FAKE,ACTUAL,TESTWALLS,9999,M9PISTOL,NOT_FOR_LOS); // assume a gunshot
 		// bMyCTGT = SoldierToLocationChanceToGetThrough( pMe, sHisGridNo, pMe->bTargetLevel, pMe->bTargetCubeLevel );
 
+		// Judge our own shot from this spot as if we were standing too, the way the
+		// attack code itself does (see AISoldierToSoldierChanceToGetThrough). Otherwise
+		// a soldier lying behind an obstacle writes off every spot it could fire from
+		// after simply getting up.
+		const UINT16 usMyRealAnimState = pMe->usAnimState;
+		pMe->usAnimState = STANDING;
+
 		// let's not assume anything about the stance the enemy might take, so take an average
 		// value... no cover give a higher value than partial cover
 		bMyCTGT = CalcAverageCTGTForPosition(pMe, pHim, sHisGridNo, pHim->bLevel, iMyAPsLeft);
+
+		pMe->usAnimState = usMyRealAnimState;
 
 		// since NPCs are too dumb to shoot "blind", ie. at opponents that they
 		// themselves can't see (mercs can, using another as a spotter!), if the
