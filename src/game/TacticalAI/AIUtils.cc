@@ -399,7 +399,10 @@ void NewDest(SOLDIERTYPE *pSoldier, UINT16 usGridNo)
 					if ( PreRandom( 5 - SoldierDifficultyLevel( pSoldier ) ) == 0 )
 					{
 						INT16 sClosestNoise = (INT16) MostImportantNoiseHeard( pSoldier, NULL, NULL, NULL );
-						if ( sClosestNoise != NOWHERE && PythSpacesAway( pSoldier->sGridNo, sClosestNoise ) < MaxDistanceVisible() + 10 )
+						if ( sClosestNoise != NOWHERE && PythSpacesAway( pSoldier->sGridNo, sClosestNoise ) < MaxDistanceVisible() + 10 &&
+							// don't get stuck in the open short of the cover
+							( pSoldier->bAction != AI_ACTION_TAKE_COVER ||
+							EnoughPoints( pSoldier, RecalculatePathCost( pSoldier, SWATTING ), 0, FALSE ) ) )
 						{
 							pSoldier->usUIMovementMode = SWATTING;
 							fSet = TRUE;
