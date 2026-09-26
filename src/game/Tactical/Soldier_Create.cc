@@ -186,6 +186,11 @@ try
 		TacticalCopySoldierFromCreateStruct(*s, c);
 	}
 
+	// Profile soldiers never get an AI morale and most create structs leave it 0,
+	// which is MORALE_HOPELESS. The AI only recalculates it on RED/BLACK alert,
+	// so start everyone at normal.
+	s->bAIMorale = MORALE_NORMAL;
+
 	if (team_id == OUR_TEAM)
 	{
 		s->uiStatusFlags |= SOLDIER_PC;
