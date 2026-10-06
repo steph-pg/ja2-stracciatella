@@ -119,17 +119,17 @@ void Launcher::loadJa2Json() {
 }
 
 void Launcher::show() {
-	editorButton->callback( (Fl_Callback*)startEditor, (void*)(this) );
-	playButton->callback( (Fl_Callback*)startGame, (void*)(this) );
-	gameDirectoryInput->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
-	saveGameDirectoryInput->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
-	browseJa2DirectoryButton->callback((Fl_Callback *) openGameDirectorySelector, (void *) (this));
-	browseSaveGameDirectoryButton->callback((Fl_Callback *) openSaveGameDirectorySelector, (void *) (this));
-	gameVersionInput->callback( (Fl_Callback*)selectGameVersion, (void*)(this) );
-	guessVersionButton->callback( (Fl_Callback*)guessVersion, (void*)(this) );
-	scalingModeChoice->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
-	resolutionXInput->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
-	resolutionYInput->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
+	editorButton->callback(startEditor, this);
+	playButton->callback(startGame, this);
+	gameDirectoryInput->callback(widgetChanged, this);
+	saveGameDirectoryInput->callback(widgetChanged, this);
+	browseJa2DirectoryButton->callback(openGameDirectorySelector, this);
+	browseSaveGameDirectoryButton->callback(openSaveGameDirectorySelector, this);
+	gameVersionInput->callback(selectGameVersion, this);
+	guessVersionButton->callback(guessVersion, this);
+	scalingModeChoice->callback(widgetChanged, this);
+	resolutionXInput->callback(widgetChanged, this);
+	resolutionYInput->callback(widgetChanged, this);
 	RustPointer<char> game_json_path(findPathFromAssetsDir("externalized/game.json", true, true));
 	if (game_json_path) {
 		this->gameJsonPath = game_json_path.get();
@@ -138,29 +138,29 @@ void Launcher::show() {
 		gameSettingsOutput->value("failed to find path to game.json");
 		editSettingsButton->deactivate();
 	}
-	editSettingsButton->callback( (Fl_Callback*)openGameSettings, (void*)(this) );
-	fullscreenCheckbox->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
-	playSoundsCheckbox->callback( (Fl_Callback*)widgetChanged, (void*)(this) );
+	editSettingsButton->callback(openGameSettings, this);
+	fullscreenCheckbox->callback(widgetChanged, this);
+	playSoundsCheckbox->callback(widgetChanged, this);
 	RustPointer<char> ja2_json_path(findPathFromStracciatellaHome(this->engineOptions.get(), "ja2.json", false, true));
 	if (ja2_json_path) {
 		ja2JsonPathOutput->value(ja2_json_path.get());
 	} else {
 		ja2JsonPathOutput->value("failed to find path to ja2.json");
 	}
-	ja2JsonReloadBtn->callback( (Fl_Callback*)reloadJa2Json, (void*)(this) );
-	ja2JsonSaveBtn->callback( (Fl_Callback*)saveJa2Json, (void*)(this) );
+	ja2JsonReloadBtn->callback(reloadJa2Json, this);
+	ja2JsonSaveBtn->callback(saveJa2Json, this);
 
 	auto nmods = ModManager_getAvailableModsLength(this->modManager.get());
 	for (size_t i = 0; i < nmods; ++i) {
 		RustPointer<Mod> mod(ModManager_getAvailableModByIndex(this->modManager.get(), i));
 		RustPointer<char> modId(Mod_getId(mod.get()));
 	}
-	availableModsBrowser->callback( (Fl_Callback*)selectAvailableMods, (void*)(this) );
-	enabledModsBrowser->callback( (Fl_Callback*)selectEnabledMods, (void*)(this) );
-	enableModsButton->callback( (Fl_Callback*)enableMods, (void*)(this) );
-	disableModsButton->callback( (Fl_Callback*)disableMods, (void*)(this) );
-	moveDownModsButton->callback( (Fl_Callback*)moveDownMods, (void*)(this) );
-	moveUpModsButton->callback( (Fl_Callback*)moveUpMods, (void*)(this) );
+	availableModsBrowser->callback(selectAvailableMods, this);
+	enabledModsBrowser->callback(selectEnabledMods, this);
+	enableModsButton->callback(enableMods, this);
+	disableModsButton->callback(disableMods, this);
+	moveDownModsButton->callback(moveDownMods, this);
+	moveUpModsButton->callback(moveUpMods, this);
 
 	populateChoices();
 	initializeInputsFromDefaults();
