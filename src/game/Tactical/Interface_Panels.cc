@@ -3283,6 +3283,8 @@ SOLDIERTYPE* FindNextMercInTeamPanel(SOLDIERTYPE* const prev)
 		if (!OK_CONTROLLABLE_MERC(s))            continue;
 		if (!OK_INTERRUPT_MERC(s))               continue;
 		if (s->bAssignment != prev->bAssignment) continue;
+		// In combat, skip mercs that cannot do anything useful this turn
+		if (gTacticalStatus.uiFlags & INCOMBAT && s->bActionPoints < 2) continue;
 		if (seen_prev) return s;
 		if (!before) before = s;
 	}
