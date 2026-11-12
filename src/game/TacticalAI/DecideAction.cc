@@ -1620,6 +1620,28 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 	// WHEN IN THE LIGHT, GET OUT OF THERE!
 	////////////////////////////////////////////////////////////////////////////
 	bool in_light_at_night = InLightAtNight( pSoldier->sGridNo, pSoldier->bLevel );
+
+	// Standing lit up only costs us with an opponent near enough to make use of it.
+	// On maps strewn with lights, bolting for the dark every time otherwise tears the
+	// approach apart. Militia never bother at all: a whole team picking its way between
+	// streetlights drags out every militia turn.
+	if ( in_light_at_night && gamepolicy(avoid_light_tiles_at_night) )
+	{
+		if ( pSoldier->bTeam == MILITIA_TEAM )
+		{
+			in_light_at_night = false;
+		}
+		else
+		{
+			const INT16 sKnownOpponent = ClosestKnownOpponent( pSoldier, NULL, NULL );
+			if ( sKnownOpponent == NOWHERE ||
+				PythSpacesAway( pSoldier->sGridNo, sKnownOpponent ) > MaxDistanceVisible() + STRAIGHT )
+			{
+				in_light_at_night = false;
+			}
+		}
+	}
+
 	if ( ubCanMove && in_light_at_night && pSoldier->bOrders != STATIONARY )
 	{
 		pSoldier->usActionData = FindNearbyDarkerSpot( pSoldier );
@@ -2012,7 +2034,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 									if ( PythSpacesAway( pSoldier->usActionData, sClosestDisturbance ) < 5 || LocationToLocationLineOfSightTest( pSoldier->usActionData, pSoldier->bLevel, sClosestDisturbance, pSoldier->bLevel, (UINT8) MaxDistanceVisible(), TRUE ) )
 									{
 										// reserve APs for a possible crouch plus a shot
-										pSoldier->usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, (INT8) (MinAPsToAttack( pSoldier, sClosestDisturbance, ADDTURNCOST) + AP_CROUCH), AI_ACTION_SEEK_OPPONENT, FLAG_CAUTIOUS );
+										pSoldier->usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, (INT8) (MinAPsToAttack( pSoldier, sClosestDisturbance, ADDTURNCOST, AFTER_MOVING) + AP_CROUCH), AI_ACTION_SEEK_OPPONENT, FLAG_CAUTIOUS );
 										if ( pSoldier->usActionData != NOWHERE )
 										{
 											pSoldier->fAIFlags |= AI_CAUTIOUS;
@@ -2150,7 +2172,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 							{
 								// either moving significantly closer or into very close range
 								// ensure will we have enough APs for a possible crouch plus a shot
-								if ( InternalGoAsFarAsPossibleTowards( pSoldier, pSoldier->usActionData, (INT8) (MinAPsToAttack( pSoldier, sClosestOpponent, ADDTURNCOST) + AP_CROUCH), AI_ACTION_TAKE_COVER, 0 ) == pSoldier->usActionData )
+								if ( InternalGoAsFarAsPossibleTowards( pSoldier, pSoldier->usActionData, (INT8) (MinAPsToAttack( pSoldier, sClosestOpponent, ADDTURNCOST, AFTER_MOVING) + AP_CROUCH), AI_ACTION_TAKE_COVER, 0 ) == pSoldier->usActionData )
 								{
 									return(AI_ACTION_TAKE_COVER);
 								}
@@ -3229,7 +3251,13 @@ static INT8 DecideActionBlack(SOLDIERTYPE* pSoldier)
 				pSoldier->bTeam != OUR_TEAM)
 			{
 				UINT8 const ubBurstAPs = CalcAPsToBurst(CalcActionPoints(pSoldier), pSoldier->inv[BestAttack.bWeaponIn]);
-				if (pSoldier->bActionPoints - (BestAttack.ubAPCost - BestAttack.ubAimTime) >= ubBurstAPs )
+				// a stance change lowers the weapon, so a raised one has to be raised again
+				UINT8 ubReraiseAPs = 0;
+				if (fChangeStanceFirst && (gAnimControl[pSoldier->usAnimState].uiFlags & (ANIM_FIREREADY | ANIM_FIRE)))
+				{
+					ubReraiseAPs = GCM->getWeapon(pSoldier->inv[BestAttack.bWeaponIn].usItem)->ubReadyTime;
+				}
+				if (pSoldier->bActionPoints - (BestAttack.ubAPCost - BestAttack.ubAimTime) - ubReraiseAPs >= ubBurstAPs )
 				{
 					// Base chance of bursting is 25% if best shot was +0 aim, down to 8% at +4
 					if ( TANK( pSoldier ) )

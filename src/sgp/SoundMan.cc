@@ -9,6 +9,7 @@
 #include "Debug.h"
 #include "Random.h"
 #include "SoundMan.h"
+#include "SGPFile.h"
 #include "Timer.h"
 
 #include "ContentManager.h"
@@ -22,12 +23,8 @@
 
 #include <algorithm>
 #include <assert.h>
-#include <cmath>
-#include <climits>
 #include <vector>
-#include <iterator>
 #include <stdexcept>
-#include <atomic>
 #include <mutex>
 #include <condition_variable>
 
@@ -85,7 +82,6 @@ enum
 #define SOUND_MAX_CHANNELS 16 // number of mixer channels
 
 // The audio device will be opened with the following values
-#define SOUND_FREQ      44100
 #define SOUND_FORMAT    SDL_AUDIO_S16
 #define SOUND_MA_SOUND_FORMAT ma_format::ma_format_s16
 #define SOUND_CHANNELS  2
@@ -102,10 +98,7 @@ struct SAMPLETAG
 {
 	ST::string pName;  // Path to sample data
 
-	UINT8* pInMemoryBuffer; // pointer to sample data memory (if playing from an in-memory buffer)
-	UINT32 uiBufferSize; // The size of the in-memory buffer
-	ma_format eInMemoryFormat;
-	UINT32 uiInMemoryChannels;
+	std::vector<UINT8> audioData;  // contains sample data (if playing from an in-memory buffer)
 
 	ma_data_converter* pDataConverter; // pointer to a data converter that decodes the data from pData
 
@@ -135,9 +128,9 @@ struct SOUNDTAG
 {
 	SAMPLETAG*    pSample;
 	UINT32        uiSoundID;
+	UINT32        uiTimeStamp;
 	void          (*EOSCallback)(void*);
 	void*         pCallbackData;
-	UINT32        uiTimeStamp;
 	HWFILE        hFile;
 	UINT32        uiFadeVolume;
 	UINT32        uiFadeRate;
@@ -146,10 +139,27 @@ struct SOUNDTAG
 	UINT32        Pan;
 
 	// The following properties might be accessed from multiple threads, so they need to be thread safe (or accessed in a thread safe way)
-	ma_pcm_rb*    pRingBuffer; // Pointer to the ring buffer that holds decoded and converted data
 	UINT32 State; // This represents the state of the sound (PLAYING / DEAD)
 	UINT32 Pos; // This represents the position of the sound that we are currently at (in samples)
 	BOOLEAN DoneServicing;
+	ma_pcm_rb ringBuffer; // The ring buffer that holds decoded and converted data
+
+	SOUNDTAG()
+	{
+		ma_result result = ma_pcm_rb_init(SOUND_MA_SOUND_FORMAT, SOUND_CHANNELS,
+			SOUND_RING_BUFFER_SIZE, nullptr, nullptr, &ringBuffer);
+		if (result != MA_SUCCESS) {
+			throw std::runtime_error(ST::format(
+				"ma_pcm_rb_init for channel returned error: {}",
+				ma_result_description(result)
+			).c_str());
+		}
+	}
+
+	~SOUNDTAG()
+	{
+		ma_pcm_rb_uninit(&ringBuffer);
+	}
 };
 
 static BOOLEAN fSoundSystemInit = FALSE; // Startup called
@@ -173,9 +183,9 @@ BOOLEAN fBuffersNeedService = FALSE;
 BOOLEAN fShutdownBufferServiceThread = FALSE;
 
 // Sample cache list for files loaded
-static SAMPLETAG pSampleList[SOUND_MAX_CACHED];
+static SAMPLETAG pSampleList[SOUND_MAX_CACHED]{};
 // Sound channel list for output channels
-static SOUNDTAG pSoundList[SOUND_MAX_CHANNELS];
+static SOUNDTAG pSoundList[SOUND_MAX_CHANNELS]{};
 
 
 void SoundEnableSound(BOOLEAN fEnable)
@@ -189,19 +199,18 @@ bool IsSoundEnabled()
 }
 
 
-static void    SoundInitCache(void);
 static BOOLEAN SoundInitHardware(void);
 static int SoundServiceBuffers(void *_ptr);
 
 void InitializeSoundManager(void)
 {
-	if (fSoundSystemInit) ShutdownSoundManager();
-
-	std::fill(std::begin(pSoundList), std::end(pSoundList), SOUNDTAG{});
+	if (fSoundSystemInit)
+	{
+		SLOGW("Tried to initialize SoundMan more than once");
+		return;
+	}
 
 	if (gfEnableStartup && SoundInitHardware()) fSoundSystemInit = TRUE;
-
-	SoundInitCache();
 }
 
 
@@ -237,7 +246,7 @@ UINT32 SoundPlay(const char* pFilename, UINT32 volume, UINT32 pan, UINT32 loop, 
 	return SoundStartSample(sample, channel, volume, pan, loop, end_callback, data);
 }
 
-static SAMPLETAG* SoundLoadBuffer(UINT8* buf, UINT32 bufSize, ma_format format, UINT32 channels, int freq);
+static SAMPLETAG* SoundLoadBuffer(std::vector<UINT8> & buf, ma_format format, UINT32 channels, int freq);
 static BOOLEAN    SoundCleanCache(void);
 static SAMPLETAG* SoundGetEmptySample(void);
 
@@ -258,15 +267,12 @@ UINT32 SoundPlayFromSmackBuff(const char* name, UINT8 channels, UINT8 depth, UIN
 	else if (depth == 16) format = ma_format_s16;
 	else return SOUND_ERROR;
 
-	UINT32 uiBufferSize = buf.size();
-	UINT8* inMemoryBuffer = new UINT8[uiBufferSize]{};
-	memcpy(inMemoryBuffer, buf.data(), uiBufferSize);
 	if (format == ma_format_s16) {
 		// We expect the Endianess for the Smacker buffer to be little endian, but ma_format_s16 is native endian, so we need to do some conversion
-		convertLittleEndianBufferToNativeEndianU16(inMemoryBuffer, uiBufferSize);
+		convertLittleEndianBufferToNativeEndianU16(buf.data(), buf.size());
 	}
 
-	SAMPLETAG* s = SoundLoadBuffer(inMemoryBuffer, uiBufferSize, format, channels, rate);
+	SAMPLETAG* s = SoundLoadBuffer(buf, format, channels, rate);
 	if (s == NULL) return SOUND_ERROR;
 
 	s->pName           = name;
@@ -463,7 +469,7 @@ static BOOLEAN DoesChannelRingBufferNeedService(SOUNDTAG* channel) {
 	if (channel->DoneServicing) {
 		return FALSE;
 	}
-	auto bytesToWrite = ma_pcm_rb_available_write(channel->pRingBuffer);
+	auto bytesToWrite = ma_pcm_rb_available_write(&channel->ringBuffer);
 	// If the ring buffer is still filled more than half the way, we dont need to service the stream
 	return bytesToWrite >= SOUND_RING_BUFFER_SIZE / 2;
 }
@@ -481,10 +487,10 @@ static void FillRingBuffer(SOUNDTAG* channel) {
 		if (!DoesChannelRingBufferNeedService(channel)) {
 			return;
 		}
-		auto bytesToWrite = ma_pcm_rb_available_write(channel->pRingBuffer);
+		auto bytesToWrite = ma_pcm_rb_available_write(&channel->ringBuffer);
 
 		void* pFramesInClientFormat;
-		maResultToRuntimeError(ma_pcm_rb_acquire_write(channel->pRingBuffer, &bytesToWrite, &pFramesInClientFormat), "ma_pcm_rb_acquire_write");
+		maResultToRuntimeError(ma_pcm_rb_acquire_write(&channel->ringBuffer, &bytesToWrite, &pFramesInClientFormat), "ma_pcm_rb_acquire_write");
 		ma_uint64 framesRead = 0;
 		if (sample->pDecoder != NULL) {
 			maResultToRuntimeError(ma_decoder_seek_to_pcm_frame(sample->pDecoder, channel->Pos), "ma_decoder_seek_to_pcm_frame");
@@ -494,7 +500,7 @@ static void FillRingBuffer(SOUNDTAG* channel) {
 				throw std::runtime_error(ST::format("ma_decoder_read_pcm_frames: {}", ma_result_description(result)).c_str());
 			}
 		} else if (sample->pDataConverter != NULL) {
-			auto bytesPerFrame = ma_get_bytes_per_frame(sample->eInMemoryFormat, sample->uiInMemoryChannels);
+			auto bytesPerFrame = ma_get_bytes_per_frame(sample->pDataConverter->formatIn, sample->pDataConverter->channelsIn);
 
 			ma_uint64 posInBytes;
 			maResultToRuntimeError(ma_data_converter_get_required_input_frame_count(sample->pDataConverter, channel->Pos, &posInBytes), "ma_data_converter_get_required_input_frame_count");
@@ -503,14 +509,14 @@ static void FillRingBuffer(SOUNDTAG* channel) {
 			ma_uint64 requiredInputFrameCount;
 			maResultToRuntimeError(ma_data_converter_get_required_input_frame_count(sample->pDataConverter, bytesToWrite, &requiredInputFrameCount), "ma_data_converter_get_required_input_frame_count");
 			// We might not have as many bytes available
-			auto availableFrames = std::min(requiredInputFrameCount * bytesPerFrame, sample->uiBufferSize - posInBytes) / bytesPerFrame;
+			auto availableFrames = std::min(requiredInputFrameCount * bytesPerFrame, sample->audioData.size() - posInBytes) / bytesPerFrame;
 
 			ma_uint64 expectedOutputFrameCount;
 			maResultToRuntimeError(ma_data_converter_get_expected_output_frame_count(sample->pDataConverter, availableFrames, &expectedOutputFrameCount), "ma_data_converter_get_expected_output_frame_count");
 
 			maResultToRuntimeError(ma_data_converter_process_pcm_frames(
 				sample->pDataConverter,
-				sample->pInMemoryBuffer + posInBytes,
+				&sample->audioData[posInBytes],
 				&availableFrames,
 				pFramesInClientFormat,
 				&expectedOutputFrameCount
@@ -519,7 +525,7 @@ static void FillRingBuffer(SOUNDTAG* channel) {
 		} else {
 			throw std::runtime_error("Dont know how to process ring buffer");
 		}
-		maResultToRuntimeError(ma_pcm_rb_commit_write(channel->pRingBuffer, framesRead), "ma_pcm_rb_commit_write");
+		maResultToRuntimeError(ma_pcm_rb_commit_write(&channel->ringBuffer, framesRead), "ma_pcm_rb_commit_write");
 
 		channel->Pos += framesRead;
 		if (framesRead < bytesToWrite) {
@@ -537,7 +543,7 @@ static void FillRingBuffer(SOUNDTAG* channel) {
 	}
 }
 
-static int SoundServiceBuffers(void *_ptr)
+static int SoundServiceBuffers(void *)
 {
 	SLOGD("Started SoundManBufferServiceThread");
 	while (1) {
@@ -594,13 +600,6 @@ UINT32 SoundGetPosition(UINT32 uiSoundID)
 }
 
 
-// Zeros out the structures of the sample list.
-static void SoundInitCache(void)
-{
-	std::fill(std::begin(pSampleList), std::end(pSampleList), SAMPLETAG{});
-}
-
-
 static void SoundFreeSample(SAMPLETAG* s);
 
 
@@ -649,7 +648,7 @@ static SAMPLETAG* SoundGetCached(const char* pFilename)
  * The sound system will take over ownership over the buffer
  *
  * Returns: The sample if successful, NULL otherwise. */
-static SAMPLETAG* SoundLoadBuffer(UINT8* inMemoryBuffer, UINT32 uiBufferSize, ma_format format, UINT32 channels, int freq)
+static SAMPLETAG* SoundLoadBuffer(std::vector<UINT8> & buf, ma_format format, UINT32 channels, int freq)
 {
 	try {
 		SAMPLETAG* s = SoundGetEmptySample();
@@ -671,12 +670,10 @@ static SAMPLETAG* SoundLoadBuffer(UINT8* inMemoryBuffer, UINT32 uiBufferSize, ma
 		ma_data_converter* converter = (ma_data_converter*)ma_malloc(sizeof(ma_data_converter), NULL);
 		maResultToRuntimeError(ma_data_converter_init(&config, NULL, converter), "ma_data_converter_init");
 
-		s->pInMemoryBuffer = inMemoryBuffer;
-		s->uiBufferSize = uiBufferSize;
-		s->pDataConverter = converter;
-		s->eInMemoryFormat = format;
-		s->uiInMemoryChannels = channels;
+		// Take ownership of the sound data
+		s->audioData.swap(buf);		
 
+		s->pDataConverter = converter;
 		s->uiFlags |= SAMPLE_ALLOCATED;
 
 		SLOGD("SoundLoadBuffer Success");
@@ -729,7 +726,6 @@ static SAMPLETAG* SoundLoadDisk(const char* pFilename)
 		return NULL;
 	}
 
-	UINT8* inMemoryBuffer = NULL;
 	SGPFile* hFile = NULL;
 	SDL_IOStream* rwOps = NULL;
 	ma_decoder* decoder = NULL;
@@ -746,18 +742,19 @@ static SAMPLETAG* SoundLoadDisk(const char* pFilename)
 		}
 
 		hFile = GCM->openGameResForReading(pFilename);
-		rwOps = hFile->getRwOps();
 		auto hFileLen = hFile->size();
 		if (hFileLen <= SOUND_FILE_STREAMING_THRESHOLD) {
 			// If the file length is below the streaming threshold we store the raw data in the inMemoryBuffer
-			inMemoryBuffer = new UINT8[hFileLen]{};
-			if (SDL_ReadIO(rwOps, inMemoryBuffer, hFileLen) != hFileLen) {
-				throw std::runtime_error("Could not read the whole file");
-			}
-			SDL_CloseIO(rwOps);
-			rwOps = SDL_IOFromConstMem(inMemoryBuffer, hFileLen);
+			s->audioData.resize(hFileLen);
+			hFile->read(s->audioData.data(), hFileLen);
+			DeleteSGPFile(hFile);
+			rwOps = SDL_IOFromConstMem(s->audioData.data(), hFileLen);
 			hFile = NULL;
 			isStreamed = FALSE;
+		}
+		else
+		{
+			rwOps = hFile->getRwOps();
 		}
 
 		// Initialize decoder to convert WAV/MP3/OGG data to raw sample data
@@ -768,7 +765,6 @@ static SAMPLETAG* SoundLoadDisk(const char* pFilename)
 			throw std::runtime_error(ST::format("Error initializing sound decoder for file \"{}\"- {}", pFilename, ma_result_description(result)).c_str());
 		}
 		s->pFile = hFile;
-		s->pInMemoryBuffer = inMemoryBuffer;
 		s->pRWOps = rwOps;
 		s->pDecoder = decoder;
 		s->pName = pFilename;
@@ -876,10 +872,6 @@ static void SoundFreeSample(SAMPLETAG* s)
 	if (s->pRWOps != NULL) {
 		SDL_CloseIO(s->pRWOps);
 	}
-	// Note: s->pFile is closed and deleted by SDL_RWclose implicitly, but s->pInMemoryBuffer is not
-	if (s->pInMemoryBuffer != NULL) {
-		delete[] s->pInMemoryBuffer;
-	}
 	*s = SAMPLETAG{};
 }
 
@@ -937,7 +929,7 @@ void SDLCALL SoundCallback(void* userdata, SDL_AudioStream* stream, int addition
 				const INT vol_r   = Sound->uiFadeVolume * (  0 + Sound->Pan) / MAXVOLUME;
 				UINT32    samples = want_samples;
 				const INT16* src;
-				auto rbResult = ma_pcm_rb_acquire_read(Sound->pRingBuffer, &samples, (void**)&src);
+				auto rbResult = ma_pcm_rb_acquire_read(&Sound->ringBuffer, &samples, (void**)&src);
 				if (rbResult == MA_AT_END) {
 					// Ring buffer is empty and servicing is done, channel can be freed
 					Sound->State = CHANNEL_DEAD;
@@ -954,7 +946,7 @@ void SDLCALL SoundCallback(void* userdata, SDL_AudioStream* stream, int addition
 					gMixBuffer[2 * i + 1] += src[2 * i + 1] * vol_r >> 7;
 				}
 
-				rbResult = ma_pcm_rb_commit_read(Sound->pRingBuffer, samples);
+				rbResult = ma_pcm_rb_commit_read(&Sound->ringBuffer, samples);
 
 				if (Sound->DoneServicing && samples == 0) {
 					Sound->State = CHANNEL_DEAD;
@@ -1002,32 +994,21 @@ static BOOLEAN SoundInitHardware(void)
 			throw std::runtime_error(ST::format("SDL_InitSubSystem returned error: {}", SDL_GetError()).c_str());
 		}
 
-		SDL_zero(gTargetAudioSpec);
-		gTargetAudioSpec.freq     = SOUND_FREQ;
-		gTargetAudioSpec.format   = SOUND_FORMAT;
-		gTargetAudioSpec.channels = SOUND_CHANNELS;
-
-		SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &gTargetAudioSpec, SoundCallback, nullptr);
+		SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr, SoundCallback, nullptr);
 		if (!stream) {
 			throw std::runtime_error(ST::format("SDL_OpenAudioDeviceStream returned error: {}", SDL_GetError()).c_str());
 		}
+
+		// This lets SDL decide the optimal output sample rate but we must force
+		// 2 channels and signed 16-bit format because our code is based on these specs.
+		SDL_GetAudioStreamFormat(stream, nullptr, &gTargetAudioSpec);
+		gTargetAudioSpec.format = SOUND_FORMAT;
+		gTargetAudioSpec.channels = SOUND_CHANNELS;
+		SDL_SetAudioStreamFormat(stream, &gTargetAudioSpec, nullptr);
 		gAudioStream = stream;
 		gAudioDeviceID = SDL_GetAudioStreamDevice(stream);
 
 		gTargetDecoderConfig = ma_decoder_config_init(SOUND_MA_SOUND_FORMAT, gTargetAudioSpec.channels, gTargetAudioSpec.freq);
-
-		std::fill(std::begin(pSoundList), std::end(pSoundList), SOUNDTAG{});
-		for(auto channel = std::begin(pSoundList); channel != std::end(pSoundList); ++channel) {
-			channel->pRingBuffer = (ma_pcm_rb*)ma_malloc(sizeof(ma_pcm_rb), NULL);
-			ma_result result = ma_pcm_rb_init(SOUND_MA_SOUND_FORMAT, SOUND_CHANNELS, SOUND_RING_BUFFER_SIZE, NULL, NULL, channel->pRingBuffer);
-			if (result != MA_SUCCESS) {
-				throw std::runtime_error(ST::format(
-					"ma_pcm_rb_init for channel {} returned error: {}",
-					channel - pSoundList,
-					ma_result_description(result)
-				).c_str());
-			}
-		}
 
 		bufferServiceThread = SDL_CreateThread(SoundServiceBuffers, "SoundManBufferServiceThread", (void *)NULL);
 		if (!bufferServiceThread) {
@@ -1060,13 +1041,6 @@ static void SoundShutdownHardware(void)
 		SDL_WaitThread(bufferServiceThread, &returnValue);
 		if (returnValue != 0) {
 			SLOGE("SoundManBufferServiceThread exited with code: {}", returnValue);
-		}
-	}
-	for(auto channel = std::begin(pSoundList); channel != std::end(pSoundList); ++channel) {
-		if (channel->pRingBuffer != NULL) {
-			ma_pcm_rb_uninit(channel->pRingBuffer);
-			ma_free(channel->pRingBuffer, NULL);
-			channel->pRingBuffer = NULL;
 		}
 	}
 	if (SDL_WasInit(SDL_INIT_AUDIO) != 0) {
@@ -1120,7 +1094,7 @@ static UINT32 SoundStartSample(SAMPLETAG* sample, SOUNDTAG* channel, UINT32 volu
 	channel->DoneServicing = FALSE;
 
 	// Reset ring buffer
-	ma_pcm_rb_reset(channel->pRingBuffer);
+	ma_pcm_rb_reset(&channel->ringBuffer);
 	// Fill ring buffer with initial data
 	FillRingBuffer(channel);
 

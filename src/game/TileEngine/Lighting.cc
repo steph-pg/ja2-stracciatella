@@ -14,21 +14,17 @@
 * Written by Derek Beland, April 14, 1997
 *
 ***************************************************************************************/
+#include "Lighting.h"
+
+#include "Debug.h"
+#include "FileMan.h"
 #include "HImage.h"
 #include "Overhead.h"
-#include "math.h"
-#include "Structure.h"
-#include "VObject.h"
-#include "WorldDef.h"
-#include "RenderWorld.h"
-#include "Debug.h"
-#include "Isometric_Utils.h"
-#include "Sys_Globals.h"
-#include "TileDef.h"
-#include "Lighting.h"
-#include "FileMan.h"
-#include "Environment.h"
 #include "PathAI.h"
+#include "RenderWorld.h"
+#include "Structure.h"
+#include "Sys_Globals.h"
+#include "VObject.h"
 
 #include "ContentManager.h"
 #include "GameInstance.h"
@@ -48,31 +44,16 @@
 
 enum LightFlags : UINT32
 {
-	LIGHT_NODE_DRAWN_FULLY   = 0x00000001, // light node duplicate marker
-	LIGHT_NODE_DRAWN_NONWALL = 0x00000002,
-	LIGHT_ROOF_ONLY        = 0x00001000, // light only rooftops
-	LIGHT_IGNORE_WALLS     = 0x00002000, // doesn't take walls into account
-	LIGHT_BACKLIGHT        = 0x00004000, // light does not light objs, trees
-	LIGHT_NEW_RAY          = 0x00008000, // start of new ray in linked list
-	LIGHT_EVERYTHING       = 0x00010000, // light up everything
-	LIGHT_FAKE             = 0x10000000  // "fake" light for display only
-};
-
-// stucture of node in linked list for lights
-struct LIGHT_NODE
-{
-	INT16 iDX;
-	INT16 iDY;
-	UINT8 uiFlags;
-	UINT8 ubLight;
-};
-
-
-struct LightTemplate
-{
-	std::vector<LIGHT_NODE> lights;
-	std::vector<UINT16> rays;
-	ST::string name;
+	LIGHT_NODE_DRAWN_N       = 1 << NORTH,
+	LIGHT_NODE_DRAWN_E       = 1 << EAST,
+	LIGHT_NODE_DRAWN_S       = 1 << SOUTH,
+	LIGHT_NODE_DRAWN_W       = 1 << WEST,
+	LIGHT_NODE_DRAWN_FULLY   = 1 << 8,    // Indicates there is nothing to illuminate in this tile anymore
+	LIGHT_NODE_DRAWN_NO_DIR  = 1 << DIRECTION_IRRELEVANT, // Indicates destination and source are the same tile
+	LIGHT_NODE_DRAWN_NONWALL = 1 << 10,
+	LIGHT_ROOF_ONLY        = 1 << 13, // light only rooftops
+	LIGHT_NEW_RAY          = 1 << 15, // start of new ray in linked list
+	LIGHT_FAKE             = 1 << 28  // "fake" light for display only
 };
 
 static LightTemplate g_light_templates[MAX_LIGHT_TEMPLATES];
@@ -308,170 +289,193 @@ static void LightInsertRayNode(LightTemplate* const t, const UINT16 usIndex, con
 }
 
 
-struct IlluminationFilter
+static bool TestForWallInAdjacentTile(GridNo dstTileNo, WorldDirections dir)
 {
-	bool            blocked{};                           // Light propagation can be blocked, but some structures still might need illumination
-	bool            illuminateNothing{};
-	bool            illuminateOrientedBlocksOnly{};      // Illuminate only oriented light-blocking structures (like walls and doors)
-	Orientation     allowedOrients{ ORIENT_NONE };
-	WorldDirections srcToDstDir{ DIRECTION_IRRELEVANT }; // Direction from source to destination tile
-	int32_t         baseGridNo{};                        // E.g. open door slab and its frame (base) can be in different tiles
-
-	IlluminationFilter(INT32 iSrcX, INT32 iSrcY, INT32 iX, INT32 iY)
+	GridNo adjGridNo = dstTileNo + DirIncrementer[dir];
+	if (gubWorldMovementCosts[adjGridNo][dir][0] == TRAVELCOST_WALL)
 	{
-		UINT16 dstTileNo = MAPROWCOLTOPOS(iY, iX);
-		UINT16 srcTileNo = MAPROWCOLTOPOS(iSrcY, iSrcX);
+		return true;
+	}
+	return false;
+}
 
-		if (dstTileNo >= GRIDSIZE || srcTileNo >= GRIDSIZE)
+
+IlluminationFilter::IlluminationFilter(INT32 iSrcX, INT32 iSrcY, INT32 iX, INT32 iY, UINT32 spriteFlags, CircleSectors region)
+{
+	UINT16 dstTileNo = MAPROWCOLTOPOS(iY, iX);
+	UINT16 srcTileNo = MAPROWCOLTOPOS(iSrcY, iSrcX);
+
+	if (dstTileNo >= GRIDSIZE || srcTileNo >= GRIDSIZE)
+	{
+		blocked = true;
+		doNothing = true;
+		return;
+	}
+
+	if (gpWorldLevelData[dstTileNo].sHeight > gpWorldLevelData[srcTileNo].sHeight)
+	{
+		return;
+	}
+
+	if (dstTileNo == srcTileNo)
+	{
+		return;
+	}
+
+	srcToDstDir = static_cast<WorldDirections>(atan8(iSrcX, iSrcY, iX, iY));
+
+	if (spriteFlags & LIGHT_ROOF_ONLY)
+	{	// there are no light-blocking structures on roofs, so we can skip all the checks
+		return;
+	}
+
+	UINT8 ubTravelCost = gubWorldMovementCosts[dstTileNo][srcToDstDir][0];
+
+	Orientation possibleOrients = ORIENT_NONE;
+
+	if (IsDirectionDiagonal(srcToDstDir) && ubTravelCost >= TRAVELCOST_BLOCKED)
+	{
+		blocked = true;
+		doNothing = true;
+		return;
+	}
+	else if (srcToDstDir == NORTH)
+	{
+		possibleOrients = ORIENT_LEFT;
+	}
+	else if (srcToDstDir == WEST)
+	{
+		possibleOrients = ORIENT_RIGHT;
+	}
+
+	GridNo windowTileNo = possibleOrients ? dstTileNo : srcTileNo;
+
+	if (gpWorldLevelData[windowTileNo].pStructHead)
+	{
+		// IF WE ARE A WINDOW, DO NOT BLOCK!
+		if (ubTravelCost == TRAVELCOST_WALL && FindStructure(windowTileNo, STRUCTURE_WALLNWINDOW))
+		{
+			if (windowTileNo == dstTileNo)
+			{
+				allowedOrients = possibleOrients;
+			}
+			return;
+		}
+	}
+
+	if (ubTravelCost == TRAVELCOST_WALL)
+	{
+		blocked = true;
+		if (possibleOrients)
+		{
+			allowedOrients = possibleOrients;
+			doOrientedBlocksOnly = true;
+		}
+		else
+		{
+			doNothing = true;
+		}
+		return;
+	}
+
+	if (IS_TRAVELCOST_DOOR(ubTravelCost))
+	{
+		ubTravelCost = DoorTravelCost(NULL, dstTileNo, ubTravelCost, TRUE, &baseGridNo);
+
+		if (IS_TRAVELCOST_OPEN_DOOR(ubTravelCost) && baseGridNo != srcTileNo)
 		{
 			blocked = true;
-			illuminateNothing = true;
-			return;
-		}
-
-		if (gpWorldLevelData[dstTileNo].sHeight > gpWorldLevelData[srcTileNo].sHeight)
-		{
-			return;
-		}
-
-		srcToDstDir = static_cast<WorldDirections>(atan8(iSrcX, iSrcY, iX, iY));
-
-		UINT8 ubTravelCost = gubWorldMovementCosts[dstTileNo][srcToDstDir][0];
-
-		GridNo windowTileNo = srcToDstDir == NORTH || srcToDstDir == WEST ? dstTileNo : srcTileNo;
-
-		if (gpWorldLevelData[windowTileNo].pStructHead)
-		{
-			// IF WE ARE A WINDOW, DO NOT BLOCK!
-			if (ubTravelCost == TRAVELCOST_WALL && FindStructure(windowTileNo, STRUCTURE_WALLNWINDOW))
+			if (possibleOrients)
 			{
-				if (windowTileNo == dstTileNo)
-				{
-					if (srcToDstDir == NORTH)
-					{
-						allowedOrients = ORIENT_LEFT;
-					}
-					else if (srcToDstDir == WEST)
-					{
-						allowedOrients = ORIENT_RIGHT;
-					}
-				}
-				return;
-			}
-		}
-
-		if (dstTileNo == srcTileNo)
-		{
-			return;
-		}
-
-		if (ubTravelCost == TRAVELCOST_WALL)
-		{
-			blocked = true;
-			if (srcToDstDir == NORTH)
-			{
-				illuminateOrientedBlocksOnly = true;
-				allowedOrients = ORIENT_LEFT;
-			}
-			else if (srcToDstDir == WEST)
-			{
-				illuminateOrientedBlocksOnly = true;
-				allowedOrients = ORIENT_RIGHT;
+				doOrientedBlocksOnly = true;
+				allowedOrients = srcToDstDir == NORTH ? ORIENT_RIGHT : ORIENT_LEFT;
 			}
 			else
 			{
-				illuminateNothing = true;
+				doNothing = true;
 			}
 			return;
 		}
-
-		if (IS_TRAVELCOST_DOOR(ubTravelCost))
+		else
 		{
-			ubTravelCost = DoorTravelCost(NULL, dstTileNo, ubTravelCost, TRUE, &baseGridNo);
+			baseGridNo = 0;
+		}
 
-			if (IS_TRAVELCOST_OPEN_DOOR(ubTravelCost) && baseGridNo != srcTileNo)
+		if (ubTravelCost == TRAVELCOST_DOOR || IS_TRAVELCOST_DOOR(ubTravelCost))
+		{
+			blocked = true;
+			if (possibleOrients)
 			{
-				blocked = true;
-				illuminateOrientedBlocksOnly = true;
-				if (srcToDstDir == NORTH)
-				{
-					allowedOrients = ORIENT_RIGHT;
-				}
-				else if (srcToDstDir == WEST)
-				{
-					allowedOrients = ORIENT_LEFT;
-				}
-				else
-				{	// this includes diagonal directions
-					illuminateNothing = true;
-				}
-				return;
+				doOrientedBlocksOnly = true;
+				allowedOrients = possibleOrients;
 			}
 			else
 			{
-				baseGridNo = 0;
+				doNothing = true;
 			}
-
-			if (ubTravelCost == TRAVELCOST_DOOR || IS_TRAVELCOST_DOOR(ubTravelCost))
-			{
-				blocked = true;
-				illuminateOrientedBlocksOnly = true;
-				if (srcToDstDir == NORTH)
-				{
-					allowedOrients = ORIENT_LEFT;
-				}
-				else if (srcToDstDir == WEST)
-				{
-					allowedOrients = ORIENT_RIGHT;
-				}
-				else
-				{	// this includes diagonal directions
-					illuminateNothing = true;
-				}
-				return;
-			}
+			return;
 		}
+	}
 
-		if (ubTravelCost == TRAVELCOST_OBSTACLE)
+	if (region == QUADRANT_NW || region == QUADRANT_NE)
+	{
+		doAdjacentWallN = TestForWallInAdjacentTile(dstTileNo, NORTH);
+	}
+	if (region == QUADRANT_NW || region == QUADRANT_SW)
+	{
+		doAdjacentWallW = TestForWallInAdjacentTile(dstTileNo, WEST);
+	}
+
+	if (ubTravelCost == TRAVELCOST_OBSTACLE)
+	{
+		STRUCTURE* pStruct = gpWorldLevelData[dstTileNo].pStructureHead;
+		while (pStruct)
 		{
-			STRUCTURE* pStruct = gpWorldLevelData[dstTileNo].pStructureHead;
-			while (pStruct)
+			if (pStruct->fFlags & (STRUCTURE_PASSABLE | STRUCTURE_ANYDOOR | STRUCTURE_WALLSTUFF | STRUCTURE_TREE) ||
+				pStruct->ubStructureHeight < STANDING_CUBES || pStruct->sCubeOffset == PROFILE_Z_SIZE)
 			{
-				if (pStruct->fFlags & (STRUCTURE_PASSABLE | STRUCTURE_ANYDOOR | STRUCTURE_WALLSTUFF | STRUCTURE_TREE) ||
-					pStruct->ubStructureHeight < STANDING_CUBES || pStruct->sCubeOffset == PROFILE_Z_SIZE)
-				{
-					pStruct = pStruct->pNext;
-					continue;
-				}
-
-				UINT8 boxColumnCount = 0;
-
-				for (auto& row : *pStruct->pShape)
-				{
-					for (auto& elem : row)
-					{	// count columns that are at least 3 boxes high
-						if (elem == 0b0111 || elem == 0b1111)
-						{
-							boxColumnCount++;
-						}
-					}
-				}
-
-				if (boxColumnCount >= MIN_BOX_COLUMNS)
-				{
-					blocked = true;
-					return;
-				}
-
 				pStruct = pStruct->pNext;
+				continue;
 			}
-		}
 
-		if (ubTravelCost == TRAVELCOST_CAVEWALL)
-		{
-			blocked = true;
-			return;
+			UINT8 boxColumnCount = 0;
+
+			for (auto& row : *pStruct->pShape)
+			{
+				for (auto& elem : row)
+				{	// count columns that are at least 3 boxes high
+					if (elem == 0b0111 || elem == 0b1111)
+					{
+						boxColumnCount++;
+					}
+				}
+			}
+
+			if (boxColumnCount >= MIN_BOX_COLUMNS)
+			{
+				blocked = true;
+				if (region == QUADRANT_NONE)
+				{
+					if (possibleOrients || srcToDstDir == EAST)
+					{
+						doAdjacentWallN = TestForWallInAdjacentTile(dstTileNo, NORTH);
+					}
+					if (possibleOrients || srcToDstDir == SOUTH)
+					{
+						doAdjacentWallW = TestForWallInAdjacentTile(dstTileNo, WEST);
+					}
+				}
+				return;
+			}
+
+			pStruct = pStruct->pNext;
 		}
+	}
+
+	if (ubTravelCost == TRAVELCOST_CAVEWALL)
+	{
+		blocked = true;
+		return;
 	}
 };
 
@@ -482,7 +486,7 @@ static BOOLEAN LightDelete(LightTemplate* const t)
 
 	t->lights.clear();
 	t->rays.clear();
-	t->name = ""; // clear() before ST 3.4
+	t->internalName = ""; // clear() before ST 3.4
 
 	return TRUE;
 }
@@ -608,13 +612,11 @@ static BOOLEAN LightAddTile(const INT16 iX, const INT16 iY, const UINT8 ubShade,
 		return( FALSE );
 	}
 
-	gpWorldLevelData[uiTile].uiFlags|=MAPELEMENT_REDRAW;
-
 	UINT8 ubShadeAdd = ubShade;
 
 	bool fFake = uiFlags & LIGHT_FAKE ? true : false;
 
-	if (!(uiFlags & LIGHT_ROOF_ONLY) || (uiFlags & LIGHT_EVERYTHING))
+	if (!(uiFlags & LIGHT_ROOF_ONLY))
 	{
 		pStruct = gpWorldLevelData[uiTile].pStructHead;
 		while(pStruct)
@@ -630,13 +632,13 @@ static BOOLEAN LightAddTile(const INT16 iX, const INT16 iY, const UINT8 ubShade,
 					isOrientedBlock = pStruct->pStructureData->fFlags & (STRUCTURE_WALLSTUFF | STRUCTURE_ANYDOOR);
 					wallOrient = pStruct->pStructureData->ubWallOrientation;
 				}
-				else if (filter.illuminateOrientedBlocksOnly && tileType >= FIRSTWALLDECAL && tileType <= EIGTHWALLDECAL)
+				else if (filter.doOrientedBlocksOnly && tileType >= FIRSTWALLDECAL && tileType <= EIGTHWALLDECAL)
 				{
 					isOrientedBlock = true;
 					wallOrient = filter.allowedOrients;
 				}
 
-				if ((filter.illuminateOrientedBlocksOnly && (!isOrientedBlock || !(wallOrient & filter.allowedOrients))) ||
+				if ((filter.doOrientedBlocksOnly && (!isOrientedBlock || !(wallOrient & filter.allowedOrients))) ||
 					(isOrientedBlock && filter.allowedOrients == ORIENT_NONE) ||
 					tileType == FIRSTCLIFFHANG)
 				{
@@ -651,7 +653,7 @@ static BOOLEAN LightAddTile(const INT16 iX, const INT16 iY, const UINT8 ubShade,
 
 		ubShadeAdd = ubShade;
 
-		if ( !filter.illuminateOrientedBlocksOnly )
+		if ( !filter.doOrientedBlocksOnly )
 		{
 			pLand = gpWorldLevelData[uiTile].pLandHead;
 
@@ -671,9 +673,6 @@ static BOOLEAN LightAddTile(const INT16 iX, const INT16 iY, const UINT8 ubShade,
 				pObject = pObject->pNext;
 			}
 
-			if(uiFlags&LIGHT_BACKLIGHT)
-				ubShadeAdd = (INT16)ubShade*7/10;
-
 			pMerc = gpWorldLevelData[uiTile].pMercHead;
 			while(pMerc != NULL)
 			{
@@ -683,7 +682,7 @@ static BOOLEAN LightAddTile(const INT16 iX, const INT16 iY, const UINT8 ubShade,
 		}
 	}
 
-	if((uiFlags&LIGHT_ROOF_ONLY) || (uiFlags&LIGHT_EVERYTHING))
+	if(uiFlags & LIGHT_ROOF_ONLY)
 	{
 		pRoof = gpWorldLevelData[uiTile].pRoofHead;
 		while(pRoof!=NULL)
@@ -721,13 +720,11 @@ static BOOLEAN LightSubtractTile(const INT16 iX, const INT16 iY, const UINT8 ubS
 		return( FALSE );
 	}
 
-	gpWorldLevelData[uiTile].uiFlags|=MAPELEMENT_REDRAW;
-
 	UINT8 ubShadeSubstract = ubShade;
 
 	bool fFake = uiFlags & LIGHT_FAKE ? true : false;
 
-	if (!(uiFlags & LIGHT_ROOF_ONLY) || (uiFlags & LIGHT_EVERYTHING))
+	if (!(uiFlags & LIGHT_ROOF_ONLY))
 	{
 		pStruct = gpWorldLevelData[uiTile].pStructHead;
 		while(pStruct)
@@ -743,13 +740,13 @@ static BOOLEAN LightSubtractTile(const INT16 iX, const INT16 iY, const UINT8 ubS
 					isOrientedBlock = pStruct->pStructureData->fFlags & (STRUCTURE_WALLSTUFF | STRUCTURE_ANYDOOR);
 					wallOrient = pStruct->pStructureData->ubWallOrientation;
 				}
-				else if (filter.illuminateOrientedBlocksOnly && tileType >= FIRSTWALLDECAL && tileType <= EIGTHWALLDECAL)
+				else if (filter.doOrientedBlocksOnly && tileType >= FIRSTWALLDECAL && tileType <= EIGTHWALLDECAL)
 				{
 					isOrientedBlock = true;
 					wallOrient = filter.allowedOrients;
 				}
 
-				if ((filter.illuminateOrientedBlocksOnly && (!isOrientedBlock || !(wallOrient & filter.allowedOrients))) ||
+				if ((filter.doOrientedBlocksOnly && (!isOrientedBlock || !(wallOrient & filter.allowedOrients))) ||
 					(isOrientedBlock && filter.allowedOrients == ORIENT_NONE) ||
 					tileType == FIRSTCLIFFHANG)
 				{
@@ -764,7 +761,7 @@ static BOOLEAN LightSubtractTile(const INT16 iX, const INT16 iY, const UINT8 ubS
 
 		ubShadeSubstract = ubShade;
 
-		if ( !filter.illuminateOrientedBlocksOnly )
+		if ( !filter.doOrientedBlocksOnly )
 		{
 			pLand = gpWorldLevelData[uiTile].pLandHead;
 
@@ -784,9 +781,6 @@ static BOOLEAN LightSubtractTile(const INT16 iX, const INT16 iY, const UINT8 ubS
 				pObject = pObject->pNext;
 			}
 
-			if(uiFlags&LIGHT_BACKLIGHT)
-				ubShadeSubstract = (INT16)ubShade * 7 / 10;
-
 			pMerc = gpWorldLevelData[uiTile].pMercHead;
 			while(pMerc!=NULL)
 			{
@@ -796,7 +790,7 @@ static BOOLEAN LightSubtractTile(const INT16 iX, const INT16 iY, const UINT8 ubS
 		}
 	}
 
-	if((uiFlags&LIGHT_ROOF_ONLY) || (uiFlags&LIGHT_EVERYTHING))
+	if(uiFlags & LIGHT_ROOF_ONLY)
 	{
 		pRoof = gpWorldLevelData[uiTile].pRoofHead;
 		while(pRoof!=NULL)
@@ -952,9 +946,6 @@ static BOOLEAN LightCastRay(LightTemplate* const t, const INT16 iStartX, const I
 	INT16 iXPos, iYPos, iEndY, iEndX;
 	UINT16 usCurNode=0, usFlags=0;
 	BOOLEAN fInsertNodes=FALSE;
-
-	if((iEndPointX > 0) && (iEndPointY > 0))
-		usFlags=LIGHT_BACKLIGHT;
 
 	/* We'll always draw top to bottom, to reduce the number of cases we have to
 		handle, and to make lines between the same endpoints draw the same pixels */
@@ -1415,13 +1406,13 @@ LightTemplate* LightCreateOmni(const UINT8 ubIntensity, const INT16 iRadius)
 
 	LightGenerateElliptical(t, ubIntensity, iRadius * DISTANCE_SCALE, iRadius * DISTANCE_SCALE);
 
-	t->name = ST::format("LTO{}.LHT", iRadius);
+	t->internalName = ST::format("LTO{}.LHT", iRadius);
 
 	return t;
 }
 
 
-BOOLEAN LightDraw(const LIGHT_SPRITE* const l)
+BOOLEAN LightDraw(LIGHT_SPRITE* const l)
 {
 	LightTemplate* const t = l->light_template;
 	if (t->lights.empty()) return FALSE;
@@ -1438,6 +1429,10 @@ BOOLEAN LightDraw(const LIGHT_SPRITE* const l)
 	INT32 srcX = centerX;
 	INT32 srcY = centerY;
 
+	UINT32 spriteFlags = 0;
+	if (l->uiFlags & MERC_LIGHT)         spriteFlags |= LIGHT_FAKE;
+	if (l->uiFlags & LIGHT_SPR_ONROOF)   spriteFlags |= LIGHT_ROOF_ONLY;
+
 	Assert(t->rays.size() <= UINT16_MAX);
 	for (UINT16 uiCount = 0; uiCount < static_cast<UINT16>(t->rays.size()); ++uiCount)
 	{
@@ -1449,56 +1444,91 @@ BOOLEAN LightDraw(const LIGHT_SPRITE* const l)
 			continue;
 		}
 
-		LIGHT_NODE* const pLight = &t->lights[usNodeIndex & ~LIGHT_BACKLIGHT];
+		LIGHT_NODE* const pLight = &t->lights[usNodeIndex];
 		const INT16 dstX = centerX + pLight->iDX;
 		const INT16 dstY = centerY + pLight->iDY;
 
-		IlluminationFilter filter{ srcX, srcY, dstX, dstY };
+		CircleSectors& region = pLight->sector;
+
+		IlluminationFilter& filter = l->initialFilters[uiCount];
+		filter = { srcX, srcY, dstX, dstY, spriteFlags, region };
+
+		srcX = centerX;
+		srcY = centerY;
 
 		if (filter.blocked)
 		{
 			uiCount = LightFindNextRay(t, uiCount);
 		}
-
-		bool isDstInSWQuadrant = pLight->iDX < 0 && pLight->iDY > 0;
-		bool isDstInNEQuadrant = pLight->iDX > 0 && pLight->iDY < 0;
-		bool isDstInNWQuadrant = pLight->iDX < 0 && pLight->iDY < 0;
-
-		if (!(pLight->uiFlags & LIGHT_NODE_DRAWN_FULLY) && pLight->uiFlags & LIGHT_NODE_DRAWN_NONWALL)
+		else
 		{
-			if ((isDstInSWQuadrant || isDstInNEQuadrant) ||
-				(isDstInNWQuadrant && !filter.illuminateOrientedBlocksOnly))
-			{
-				pLight->uiFlags |= LIGHT_NODE_DRAWN_FULLY;
-			}
+			srcX += pLight->iDX;
+			srcY += pLight->iDY;
 		}
 
-		if (!filter.illuminateNothing && !(pLight->uiFlags & LIGHT_NODE_DRAWN_FULLY) && pLight->ubLight)
-		{
-			UINT32 uiFlags = (UINT32)(usNodeIndex & LIGHT_BACKLIGHT);
-			if (l->uiFlags & MERC_LIGHT)         uiFlags |= LIGHT_FAKE;
-			if (l->uiFlags & LIGHT_SPR_ONROOF)   uiFlags |= LIGHT_ROOF_ONLY;
+		bool areSrcAndDstSame = filter.srcToDstDir == DIRECTION_IRRELEVANT;
 
+		if ((!areSrcAndDstSame && IsDirectionDiagonal(filter.srcToDstDir)) ||
+			 (areSrcAndDstSame && usNodeIndex != 1)       || /* dst and src tiles are the same tile and it's not the center */
+			  pLight->uiFlags & (1 << filter.srcToDstDir) || /* double pass: this direction has already been drawn */
+			  pLight->uiFlags & LIGHT_NODE_DRAWN_FULLY)
+		{
+			continue;
+		}
+
+		if (pLight->uiFlags & LIGHT_NODE_DRAWN_NONWALL && region != QUADRANT_SE && !filter.doOrientedBlocksOnly)
+		{
+			pLight->uiFlags |= LIGHT_NODE_DRAWN_FULLY;
+			continue;
+		}
+
+		if (!filter.doNothing && pLight->ubLight)
+		{
 			if (filter.baseGridNo)
 			{ // make a detour to the structure's base tile
 				INT16 baseX, baseY;
 				ConvertGridNoToXY(filter.baseGridNo, &baseX, &baseY);
-				LightAddTile(baseX, baseY, pLight->ubLight, uiFlags, filter);
+				LightAddTile(baseX, baseY, pLight->ubLight, spriteFlags, filter);
 			}
 			else
 			{
-				LightAddTile(dstX, dstY, pLight->ubLight, uiFlags, filter);
+				LightAddTile(dstX, dstY, pLight->ubLight, spriteFlags, filter);
 			}
 
-			if ( (centerX == dstX || centerY == dstY) || /* Destination tile is on a cardinal direction ... */
-				 (pLight->iDX > 0 && pLight->iDY > 0) )  /* ... or the SE quadrant */
+			if (filter.doAdjacentWallN)
+			{
+				IlluminationFilter tempFilter{};
+				tempFilter.doOrientedBlocksOnly = true;
+				tempFilter.allowedOrients = ORIENT_LEFT;
+				LightAddTile(dstX, dstY - 1, pLight->ubLight - 1, spriteFlags, tempFilter);
+				if (pLight->adjTileNorthIdx)
+				{
+					t->lights[pLight->adjTileNorthIdx].uiFlags |= LIGHT_NODE_DRAWN_N;
+				}
+			}
+			if (filter.doAdjacentWallW)
+			{
+				IlluminationFilter tempFilter{};
+				tempFilter.doOrientedBlocksOnly = true;
+				tempFilter.allowedOrients = ORIENT_RIGHT;
+				LightAddTile(dstX - 1, dstY, pLight->ubLight - 1, spriteFlags, tempFilter);
+				if (pLight->adjTileWestIdx)
+				{
+					t->lights[pLight->adjTileWestIdx].uiFlags |= LIGHT_NODE_DRAWN_W;
+				}
+			}
+
+			pLight->uiFlags |= (1 << filter.srcToDstDir);
+
+			// Destination tile is on a cardinal direction or in SE
+			if (region == QUADRANT_NONE || region == QUADRANT_SE)
 			{
 				pLight->uiFlags |= LIGHT_NODE_DRAWN_FULLY;
 			}
-			else if (filter.illuminateOrientedBlocksOnly)
+			else if (filter.doOrientedBlocksOnly)
 			{
 			}
-			else if (isDstInSWQuadrant || isDstInNEQuadrant)
+			else if (region == QUADRANT_SW || region == QUADRANT_NE)
 			{
 				if (filter.srcToDstDir == WEST || filter.srcToDstDir == NORTH)
 				{
@@ -1509,19 +1539,10 @@ BOOLEAN LightDraw(const LIGHT_SPRITE* const l)
 					pLight->uiFlags |= LIGHT_NODE_DRAWN_NONWALL;
 				}
 			}
-			else if (isDstInNWQuadrant)
+			else if (region == QUADRANT_NW)
 			{
 				pLight->uiFlags |= LIGHT_NODE_DRAWN_NONWALL;
 			}
-		}
-
-		srcX = centerX;
-		srcY = centerY;
-
-		if (!filter.blocked)
-		{
-			srcX += pLight->iDX;
-			srcY += pLight->iDY;
 		}
 	}
 
@@ -1599,7 +1620,7 @@ BOOLEAN ApplyTranslucencyToWalls(INT16 iX, INT16 iY)
 		const UINT16 usNodeIndex = t->rays[uiCount];
 		if (!(usNodeIndex & LIGHT_NEW_RAY))
 		{
-			const LIGHT_NODE* const pLight = &t->lights[usNodeIndex & ~LIGHT_BACKLIGHT];
+			const LIGHT_NODE* const pLight = &t->lights[usNodeIndex];
 			//Kris:  added map boundary checking!!!
 			if(LightHideWall(
 				(INT16) std::clamp(int(iX + pLight->iDX), 0, WORLD_COLS - 1),
@@ -1619,7 +1640,7 @@ BOOLEAN ApplyTranslucencyToWalls(INT16 iX, INT16 iY)
 
 
 // Reverts all tiles a given light affects to their natural light levels.
-static BOOLEAN LightErase(const LIGHT_SPRITE* const l)
+static BOOLEAN LightErase(LIGHT_SPRITE* const l)
 {
 	LightTemplate* const t = l->light_template;
 	if (t->lights.empty()) return FALSE;
@@ -1636,6 +1657,10 @@ static BOOLEAN LightErase(const LIGHT_SPRITE* const l)
 	INT32 srcX = centerX;
 	INT32 srcY = centerY;
 
+	UINT32 spriteFlags = 0;
+	if (l->uiFlags & MERC_LIGHT)         spriteFlags |= LIGHT_FAKE;
+	if (l->uiFlags & LIGHT_SPR_ONROOF)   spriteFlags |= LIGHT_ROOF_ONLY;
+
 	Assert(t->rays.size() <= UINT16_MAX);
 	for (UINT16 uiCount = 0; uiCount < static_cast<UINT16>(t->rays.size()); ++uiCount)
 	{
@@ -1647,56 +1672,91 @@ static BOOLEAN LightErase(const LIGHT_SPRITE* const l)
 			continue;
 		}
 
-		LIGHT_NODE* const pLight = &t->lights[usNodeIndex & ~LIGHT_BACKLIGHT];
+		LIGHT_NODE* const pLight = &t->lights[usNodeIndex];
+
 		const INT16 dstX = centerX + pLight->iDX;
 		const INT16 dstY = centerY + pLight->iDY;
 
-		IlluminationFilter filter{ srcX, srcY, dstX, dstY };
+		CircleSectors& region = pLight->sector;
+
+		IlluminationFilter& filter{ l->initialFilters[uiCount] };
+
+		srcX = centerX;
+		srcY = centerY;
 
 		if (filter.blocked)
 		{
 			uiCount = LightFindNextRay(t, uiCount);
 		}
-
-		bool isDstInSWQuadrant = pLight->iDX < 0 && pLight->iDY > 0;
-		bool isDstInNEQuadrant = pLight->iDX > 0 && pLight->iDY < 0;
-		bool isDstInNWQuadrant = pLight->iDX < 0 && pLight->iDY < 0;
-
-		if (!(pLight->uiFlags & LIGHT_NODE_DRAWN_FULLY) && pLight->uiFlags & LIGHT_NODE_DRAWN_NONWALL)
+		else
 		{
-			if ((isDstInSWQuadrant || isDstInNEQuadrant) ||
-				(isDstInNWQuadrant && !filter.illuminateOrientedBlocksOnly))
-			{
-				pLight->uiFlags |= LIGHT_NODE_DRAWN_FULLY;
-			}
+			srcX += pLight->iDX;
+			srcY += pLight->iDY;
 		}
 
-		if (!filter.illuminateNothing && !(pLight->uiFlags & LIGHT_NODE_DRAWN_FULLY) && pLight->ubLight)
-		{
-			UINT32 uiFlags = (UINT32)(usNodeIndex & LIGHT_BACKLIGHT);
-			if (l->uiFlags & MERC_LIGHT)         uiFlags |= LIGHT_FAKE;
-			if (l->uiFlags & LIGHT_SPR_ONROOF)   uiFlags |= LIGHT_ROOF_ONLY;
+		bool areSrcAndDstSame = filter.srcToDstDir == DIRECTION_IRRELEVANT;
 
+		if ((!areSrcAndDstSame && IsDirectionDiagonal(filter.srcToDstDir)) ||
+			 (areSrcAndDstSame && usNodeIndex != 1)       || /* dst and src tiles are the same tile and it's not the center */
+			  pLight->uiFlags & (1 << filter.srcToDstDir) || /* double pass: this direction has already been drawn */
+			  pLight->uiFlags & LIGHT_NODE_DRAWN_FULLY)
+		{
+			continue;
+		}
+
+		if (pLight->uiFlags & LIGHT_NODE_DRAWN_NONWALL && region != QUADRANT_SE && !filter.doOrientedBlocksOnly)
+		{
+			pLight->uiFlags |= LIGHT_NODE_DRAWN_FULLY;
+			continue;
+		}
+
+		if (!filter.doNothing && pLight->ubLight)
+		{
 			if (filter.baseGridNo)
 			{ // make a detour to the structure's base tile
 				INT16 baseX, baseY;
 				ConvertGridNoToXY(filter.baseGridNo, &baseX, &baseY);
-				LightSubtractTile(baseX, baseY, pLight->ubLight, uiFlags, filter);
+				LightSubtractTile(baseX, baseY, pLight->ubLight, spriteFlags, filter);
 			}
 			else
 			{
-				LightSubtractTile(dstX, dstY, pLight->ubLight, uiFlags, filter);
+				LightSubtractTile(dstX, dstY, pLight->ubLight, spriteFlags, filter);
 			}
 
-			if ((centerX == dstX || centerY == dstY) || /* Destination tile is on a cardinal direction ... */
-				(pLight->iDX > 0 && pLight->iDY > 0))   /* ... or the SE quadrant */
+			if (filter.doAdjacentWallN)
+			{
+				IlluminationFilter tempFilter{};
+				tempFilter.doOrientedBlocksOnly = true;
+				tempFilter.allowedOrients = ORIENT_LEFT;
+				LightSubtractTile(dstX, dstY - 1, pLight->ubLight - 1, spriteFlags, tempFilter);
+				if (pLight->adjTileNorthIdx)
+				{
+					t->lights[pLight->adjTileNorthIdx].uiFlags |= LIGHT_NODE_DRAWN_N;
+				}
+			}
+			if (filter.doAdjacentWallW)
+			{
+				IlluminationFilter tempFilter{};
+				tempFilter.doOrientedBlocksOnly = true;
+				tempFilter.allowedOrients = ORIENT_RIGHT;
+				LightSubtractTile(dstX - 1, dstY, pLight->ubLight - 1, spriteFlags, tempFilter);
+				if (pLight->adjTileWestIdx)
+				{
+					t->lights[pLight->adjTileWestIdx].uiFlags |= LIGHT_NODE_DRAWN_W;
+				}
+			}
+
+			pLight->uiFlags |= (1 << filter.srcToDstDir);
+
+			// Destination tile is on a cardinal direction or in SE
+			if (region == QUADRANT_NONE || region == QUADRANT_SE)
 			{
 				pLight->uiFlags |= LIGHT_NODE_DRAWN_FULLY;
 			}
-			else if (filter.illuminateOrientedBlocksOnly)
+			else if (filter.doOrientedBlocksOnly)
 			{
 			}
-			else if (isDstInSWQuadrant || isDstInNEQuadrant)
+			else if (region == QUADRANT_SW || region == QUADRANT_NE)
 			{
 				if (filter.srcToDstDir == WEST || filter.srcToDstDir == NORTH)
 				{
@@ -1707,19 +1767,10 @@ static BOOLEAN LightErase(const LIGHT_SPRITE* const l)
 					pLight->uiFlags |= LIGHT_NODE_DRAWN_NONWALL;
 				}
 			}
-			else if (isDstInNWQuadrant)
+			else if (region == QUADRANT_NW)
 			{
 				pLight->uiFlags |= LIGHT_NODE_DRAWN_NONWALL;
 			}
-		}
-
-		srcX = centerX;
-		srcY = centerY;
-
-		if (!filter.blocked)
-		{
-			srcX += pLight->iDX;
-			srcY += pLight->iDY;
 		}
 	}
 
@@ -1738,7 +1789,7 @@ void LightSave(LightTemplate const* const t, const ST::string& pFilename)
 {
 	if (t->lights.empty()) throw std::logic_error("Tried to save invalid light template");
 
-	const ST::string& pName = (pFilename.empty() ? t->name : pFilename);
+	const ST::string& pName = (pFilename.empty() ? t->internalName : pFilename);
 	AutoSGPFile f(FileMan::openForWriting(pName));
 	Assert(t->lights.size() <= UINT16_MAX);
 	UINT16 numLights = static_cast<UINT16>(t->lights.size());
@@ -1753,24 +1804,9 @@ void LightSave(LightTemplate const* const t, const ST::string& pFilename)
 	* the file wasn't loaded. */
 static LightTemplate* LightLoad(const ST::string& pFilename)
 {
-	AutoSGPFile hFile(GCM->openGameResForReading(pFilename));
-
-	UINT16 numLights;
-	hFile->read(&numLights, sizeof(UINT16));
-	std::vector<LIGHT_NODE> lights;
-	lights.assign(numLights, LIGHT_NODE{});
-	hFile->read(lights.data(), sizeof(LIGHT_NODE) * numLights);
-
-	UINT16 numRays;
-	hFile->read(&numRays, sizeof(UINT16));
-	std::vector<UINT16> rays;
-	rays.assign(numRays, 0);
-	hFile->read(rays.data(), sizeof(UINT16) * numRays);
-
 	LightTemplate* const t = LightGetFree();
-	t->lights   = std::move(lights);
-	t->rays     = std::move(rays);
-	t->name     = pFilename;
+	*t = *(GCM->lightTemplates()->byName(pFilename));
+
 	return t;
 }
 
@@ -1781,7 +1817,7 @@ static LightTemplate* LightLoadCachedTemplate(const ST::string& pFilename)
 {
 	FOR_EACH_LIGHT_TEMPLATE(t)
 	{
-		if (pFilename.compare_i(t->name) == 0) return t;
+		if (pFilename.compare_i(t->internalName) == 0) return t;
 	}
 	return LightLoad(pFilename);
 }
@@ -1846,6 +1882,8 @@ try
 	l->iY          = WORLD_ROWS + 1;
 
 	l->light_template = LightLoadCachedTemplate(pName);
+
+	l->initialFilters.resize(l->light_template->rays.size());
 
 	l->uiFlags |= LIGHT_SPR_ACTIVE;
 	return l;
@@ -2013,7 +2051,7 @@ static void LightSpriteDirty(LIGHT_SPRITE const* const l)
 	AddBaseDirtyRect(iLeft_s, iTop_s, (INT16)(iLeft_s + t->width), (INT16)(iTop_s + t->height));
 #endif
 
-	SetRenderFlags(RENDER_FLAG_MARKED);
+	SetRenderFlags(RENDER_FLAG_FULL);
 }
 
 
@@ -2076,7 +2114,7 @@ void CreateTilePaletteTables(const HVOBJECT pObj)
 
 const char* LightSpriteGetTypeName(const LIGHT_SPRITE* const l)
 {
-	return l->light_template->name.c_str();
+	return l->light_template->internalName.c_str();
 }
 
 
@@ -2085,7 +2123,7 @@ const char* LightSpriteGetTypeName(const LIGHT_SPRITE* const l)
 
 TEST(Lighting, asserts)
 {
-	EXPECT_EQ(sizeof(LIGHT_NODE), 6u);
+	EXPECT_EQ(sizeof(LIGHT_NODE), 12u);
 }
 
 #endif

@@ -36,6 +36,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	corpse_warning_duration = ai.getOptionalUInt("corpse_warning_duration", 0);
 	corpse_warning_distance = ai.getOptionalUInt("corpse_warning_distance", 5);
 	stay_on_rooftop = ai.getOptionalBool("stay_on_rooftop");
+	avoid_light_tiles_at_night = ai.getOptionalBool("avoid_light_tiles_at_night");
 
 	interrupt_after_being_under_fire = gp.getOptionalBool("interrupt_after_being_under_fire", true);
 
@@ -157,6 +158,14 @@ bool DefaultGamePolicy::isHotkeyEnabled(UIMode mode, HotkeyModifier modifier, ui
 			switch(key)
 			{
 				case 'i':         return extra_hotkeys;
+			}
+		}
+		else if(modifier == HKMOD_SHIFT)
+		{
+			switch(key)
+			{
+				case 'r':
+				case 's':         return extra_hotkeys;
 			}
 		}
 	}
