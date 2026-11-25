@@ -284,7 +284,8 @@
   "pablo_wont_steal": false,
 
   //  The all-elite squad the queen sends to retake a captured SAM site marches through the
-  //  night instead of stopping to sleep on the way, like other enemy groups sometimes do.
+  //  night instead of stopping to sleep on the way, like other enemy groups sometimes do,
+  //  and holds back on the last leg so it reaches the SAM sector between 22:00 and 05:00.
   //  vanilla setting: false
   "sam_reinforcements_march_at_night": true,
 

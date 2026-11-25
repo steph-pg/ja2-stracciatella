@@ -1656,6 +1656,21 @@ static bool IsSamCounterattackMarchingAtNight(const GROUP* const pGroup)
 	return wp && IsThisSectorASAMSector(wp->sSector);
 }
 
+// On the last leg into the SAM sector, the squad waits so that it arrives
+// between 22:00 and 05:00. Returns the minutes to wait.
+static UINT32 SamCounterattackNightArrivalDelay(const GROUP* const pGroup)
+{
+	if (!IsSamCounterattackMarchingAtNight(pGroup)) return 0;
+	if (pGroup->ubNext != GetFinalWaypoint(pGroup)->sSector) return 0;
+
+	const UINT32 NIGHT_START = 22 * NUM_MIN_IN_HOUR;
+	const UINT32 NIGHT_END   =  5 * NUM_MIN_IN_HOUR;
+	const UINT32 arrival = (GetWorldMinutesInDay() + pGroup->uiTraverseTime) % NUM_MIN_IN_DAY;
+	if (arrival >= NIGHT_START || arrival < NIGHT_END) return 0;
+
+	return NIGHT_START - arrival + Random(NUM_MIN_IN_HOUR);
+}
+
 //Calculates and posts an event to move the group to the next sector.
 static void InitiateGroupMovementToNextSector(GROUP* pGroup)
 {
@@ -1731,6 +1746,10 @@ static void InitiateGroupMovementToNextSector(GROUP* pGroup)
 		if( fCalcRegularTime )
 		{
 			pGroup->uiTraverseTime = GetSectorMvtTimeForGroup( ubSector, ubDirection, pGroup );
+		}
+		if( !pGroup->fPlayer )
+		{
+			uiSleepMinutes += SamCounterattackNightArrivalDelay( pGroup );
 		}
 	}
 	else
