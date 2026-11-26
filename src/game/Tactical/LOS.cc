@@ -3706,11 +3706,8 @@ void MoveBullet(BULLET* const pBullet)
 				{
 					// in actually moving the bullet, we consider only count friends as targets if the bullet is unaimed
 					// (buckshot), if they are the intended target, or beyond the range of automatic friendly fire hits
-					// OR a 1 in 30 chance occurs
-
-
-					// ignore *intervening* target if not visible; PCs are always visible so AI will never skip them on that
-					// basis
+					// OR a 1 in 30 chance occurs. Intervening soldiers can be hit whether or not they are visible;
+					// CalcChanceToGetThrough still skips unseen ones so the estimate doesn't reveal them.
 					if (fIntended)
 					{
 						// could hit this person!
@@ -3726,8 +3723,7 @@ void MoveBullet(BULLET* const pBullet)
 							iNumLocalStructures++;
 						}
 					}
-					else if (tgt.bVisible == TRUE &&
-						gAnimControl[tgt.usAnimState].ubEndHeight == ANIM_STAND &&
+					else if (gAnimControl[tgt.usAnimState].ubEndHeight == ANIM_STAND &&
 						((pBullet->fAimed && pBullet->iLoop > MIN_DIST_FOR_HIT_FRIENDS) ||
 						(!pBullet->fAimed && pBullet->iLoop > MIN_DIST_FOR_HIT_FRIENDS_UNAIMED) ||
 						PreRandom( 100 ) < MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE))
