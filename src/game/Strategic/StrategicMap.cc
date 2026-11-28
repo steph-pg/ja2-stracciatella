@@ -1179,8 +1179,16 @@ place_in_center:
 }
 
 
+/* Town membership is static data from strategic-map-towns.json, but bNameId is
+ * also stored in savegames.  Re-apply it on every new game and load so that a
+ * campaign always uses the town layout of the current data files. */
 static void InitializeStrategicMapSectorTownNames(void)
 {
+	for (auto& e : StrategicMap)
+	{
+		e.bNameId = BLANK_SECTOR;
+	}
+
 	for (auto& element: GCM->getTowns())
 	{
 		auto town = element.second;
@@ -2230,6 +2238,9 @@ void SetupNewStrategicGame()
 		i->fEnemyControlled = TRUE;
 	}
 
+	// A save loaded earlier in this session may have left its own town layout.
+	InitializeStrategicMapSectorTownNames();
+
 	InitNewGameClock();
 	DeleteAllStrategicEvents();
 
@@ -2356,6 +2367,9 @@ void LoadStrategicInfoFromSavedFile(HWFILE const f)
 	{
 		ExtractStrategicMapElementFromFile(f, *i);
 	}
+
+	// Saves made with a different town layout must not override the current one
+	InitializeStrategicMapSectorTownNames();
 
 	// Load the Sector Info
 	FOR_EACH(SECTORINFO, i, SectorInfo)
