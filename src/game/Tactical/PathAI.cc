@@ -447,6 +447,7 @@ BOOLEAN gfNPCCircularDistLimit = FALSE;
 UINT8   gubNPCPathCount;
 
 BOOLEAN gfPlotDirectPath = FALSE;
+static bool gfPlotPathThroughWindows = false;
 BOOLEAN gfEstimatePath = FALSE;
 BOOLEAN gfPathAroundObstacles = TRUE;
 
@@ -2369,6 +2370,7 @@ INT16 UIPlotPath(SOLDIERTYPE* const pSold, const INT16 sDestGridno, const INT8 b
 	if ( _KeyDown( SHIFT ) )
 	{
 		gfPlotDirectPath = TRUE;
+		gfPlotPathThroughWindows = true;
 	}
 
 	// If we are on the same level as the interface level, continue, else return
@@ -2384,6 +2386,7 @@ INT16 UIPlotPath(SOLDIERTYPE* const pSold, const INT16 sDestGridno, const INT8 b
 
 	const INT16 sRet = PlotPath(pSold, sDestGridno, bCopyRoute, bPlot, usMovementMode, sAPBudget);
 	gfPlotDirectPath = FALSE;
+	gfPlotPathThroughWindows = false;
 	return( sRet );
 }
 
@@ -2552,7 +2555,10 @@ bool CanPathThroughWindows(const SOLDIERTYPE* const s)
 	// The AI only goes through windows once it knows the enemy is about,
 	// a calm patrol or guard should keep using doors
 	bool const fAIControlled = s->bTeam != OUR_TEAM || (s->uiStatusFlags & SOLDIER_PCUNDERAICONTROL);
-	return !fAIControlled || s->bAlertStatus >= STATUS_RED;
+	if (fAIControlled) return s->bAlertStatus >= STATUS_RED;
+
+	// The player has to ask for it by holding Shift while plotting the path
+	return gfPlotPathThroughWindows || s->fPathThroughWindows;
 }
 
 

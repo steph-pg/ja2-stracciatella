@@ -12,6 +12,7 @@
 #include "Dialogue_Control.h"
 #include "Directories.h"
 #include "Drugs_And_Alcohol.h"
+#include "English.h"
 #include "Event_Pump.h"
 #include "Explosion_Control.h"
 #include "Faces.h"
@@ -3434,6 +3435,13 @@ BOOLEAN EVENT_InternalGetNewSoldierPath( SOLDIERTYPE *pSoldier, UINT16 sDestGrid
 	if ( fFromUI == 1 )
 	{
 		pSoldier->fUseMoverrideMoveSpeed = FALSE;
+	}
+
+	// A new order, not a reroute along the current move, picks up whether
+	// Shift is held to let the player's soldier hop through windows
+	if ( fFromUI == 1 || ( fFromUI == 0 && sDestGridNo != pSoldier->sFinalDestination ) )
+	{
+		pSoldier->fPathThroughWindows = _KeyDown( SHIFT );
 	}
 
 	// ATE: if a civ, and from UI, and were cowering, remove from cowering
