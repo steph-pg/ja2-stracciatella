@@ -93,6 +93,7 @@ const SOLDIERTYPE* gUITargetSoldier = NULL;
 static void QueryTBLeftButton(UIEventKind*);
 static void QueryTBRightButton(UIEventKind*);
 static void QueryTBMiddleButton(UIEventKind*);
+static void QueryTBX2Button(UIEventKind*);
 
 static void GroupAutoReload();
 static void SwitchHeadGear(bool dayGear);
@@ -106,6 +107,31 @@ void GetTBMouseButtonInput(UIEventKind* const puiNewEvent)
 	QueryTBLeftButton( puiNewEvent );
 	QueryTBRightButton( puiNewEvent );
 	QueryTBMiddleButton( puiNewEvent );
+	QueryTBX2Button( puiNewEvent );
+}
+
+
+// Mouse button 5 turns the selected merc(s) towards the cursor right away,
+// without going through the look cursor first.
+static void QueryTBX2Button(UIEventKind* const puiNewEvent)
+{
+	static BOOLEAN fX2ButtonDown = FALSE;
+
+	if (!(gViewportRegion.uiFlags & MSYS_MOUSE_IN_AREA)) return;
+
+	if (gViewportRegion.ButtonState & MSYS_X2_BUTTON)
+	{
+		fX2ButtonDown = TRUE;
+		return;
+	}
+
+	if (!fX2ButtonDown) return;
+	fX2ButtonDown = FALSE;
+
+	if (guiCurrentCursorGridNo == NOWHERE) return;
+	if (gpItemPointer != NULL) return;
+	if (!gamepolicy(extra_mousewheel_actions)) return;
+	*puiNewEvent = LC_LOOK;
 }
 
 
