@@ -1,12 +1,16 @@
 #include "Animation_Control.h"
 #include "Animation_Data.h"
+#include "ContentManager.h"
 #include "Debug.h"
 #include "English.h"
 #include "Font.h"
 #include "Font_Control.h"
+#include "GameInstance.h"
+#include "GamePolicy.h"
 #include "GameMode.h"
 #include "GameSettings.h"
 #include "HImage.h"
+#include "JAScreens.h"
 #include "Handle_Items.h"
 #include "Handle_UI.h"
 #include "Interactive_Tiles.h"
@@ -2002,6 +2006,15 @@ void ScrollWorld(void)
 			if (_KeyDown(SDLK_DOWN))  ScrollFlags |= SCROLL_DOWN;
 			if (_KeyDown(SDLK_RIGHT)) ScrollFlags |= SCROLL_RIGHT;
 			if (_KeyDown(SDLK_LEFT))  ScrollFlags |= SCROLL_LEFT;
+
+			// Alternative key map: WASD scroll the tactical view as well
+			if (gamepolicy(alternative_key_map) && guiCurrentScreen == GAME_SCREEN && !_KeyDown(CTRL))
+			{
+				if (_KeyDown(SDLK_W)) ScrollFlags |= SCROLL_UP;
+				if (_KeyDown(SDLK_S)) ScrollFlags |= SCROLL_DOWN;
+				if (_KeyDown(SDLK_D)) ScrollFlags |= SCROLL_RIGHT;
+				if (_KeyDown(SDLK_A)) ScrollFlags |= SCROLL_LEFT;
+			}
 
 			// Do mouse - PUT INTO A TIMER!
 			// Put a counter on starting from mouse, if we have not started already!

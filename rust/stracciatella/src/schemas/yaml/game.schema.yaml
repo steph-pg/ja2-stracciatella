@@ -34,6 +34,16 @@ properties:
       is confirmed on a target. Right clicking to add aim clicks still works.
 
       Vanilla setting: `false`
+  alternative_key_map:
+    type: boolean
+    title: Alternative key map
+    description: |
+      Remaps some tactical keys. W, A, S and D scroll the view like the arrow keys, Enter ends the
+      turn (instead of D) and R toggles between walking and running, standing the merc up first
+      (instead of S). Their old actions (wireframe, auto bandage, cycling the enemies in sight) are
+      not available from the keyboard then.
+
+      Vanilla setting: `false`
   draw_item_shadow:
     type: boolean
     title: Draw item shadow
@@ -1106,6 +1116,7 @@ required:
   - extra_hotkeys
   - can_enter_turnbased
   - extra_mousewheel_actions
+  - alternative_key_map
   - draw_item_shadow
   - starting_cash_easy
   - starting_cash_medium

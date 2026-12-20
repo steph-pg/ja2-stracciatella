@@ -34,6 +34,14 @@
   //  vanilla setting: false
   "extra_mousewheel_actions": true,
 
+  //  Alternative tactical key map. W, A, S and D scroll the view like the
+  //  arrow keys, Enter ends the turn (instead of D) and R toggles between
+  //  walking and running, standing the merc up first (instead of S).
+  //  Their old actions (wireframe, auto bandage, cycling the enemies in
+  //  sight) are not available from the keyboard then.
+  //  vanilla setting: false
+  "alternative_key_map": false,
+
   //  --------------------------------------------------
   //  System settings
   //  --------------------------------------------------

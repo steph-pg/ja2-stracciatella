@@ -74,6 +74,7 @@ public:
 
 	bool extra_mousewheel_actions;        // Extra tactical mouse wheel bindings: look cursor on wheel click, aim level on wheel scroll
 	bool can_enter_turnbased;             // 'd' can start turnbased if in real-time
+	bool alternative_key_map;             // Tactical: WASD scroll, Enter ends the turn, R toggles walk/run
 
 	bool ai_better_aiming_choice;         // decide where to shoot depending on to-hit probability if random choice is being made
 	bool ai_go_prone_more_often;          // especially when already facing the right direction

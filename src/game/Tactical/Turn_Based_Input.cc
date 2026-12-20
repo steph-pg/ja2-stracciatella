@@ -1364,8 +1364,104 @@ static void ToggleZBuffer(void);
 static void ToggleMapEdgepoints(void);
 
 
+// End the turn in combat, or start turn-based mode if the policy allows it
+static void HandleEndTurnKey(UIEventKind* const new_event)
+{
+	// End turn only if in combat and it is the player's turn
+	if ((gTacticalStatus.uiFlags & INCOMBAT) &&
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
+		// Nothing in hand and the Done button for whichever panel we're in must be enabled
+		!gpItemPointer &&
+		!gfDisableTacticalPanelButtons &&
+		(
+			(gsCurInterfacePanel == SM_PANEL && iSMPanelButtons[SM_DONE_BUTTON]->Enabled()) ||
+			(gsCurInterfacePanel == TEAM_PANEL && iTEAMPanelButtons[TEAM_DONE_BUTTON]->Enabled())
+		))
+	{
+		*new_event = I_ENDTURN;
+	}
+
+	// Go through the regular entry point so the battle state gets set up
+	// properly. It refuses when there is nothing in the sector to fight.
+	if (gamepolicy(can_enter_turnbased) && !(gTacticalStatus.uiFlags & INCOMBAT))
+	{
+		EnterCombatMode(OUR_TEAM);
+	}
+}
+
+
+// Stand the selected merc up, or switch them to running if already up
+static void HandleRunKey()
+{
+	SOLDIERTYPE* const sel = GetSelectedMan();
+	if (sel && !MercInWater(sel) && !(sel->uiStatusFlags & SOLDIER_ROBOT))
+	{
+		// Change selected merc to run
+		if (sel->usUIMovementMode != WALKING && sel->usUIMovementMode != RUNNING)
+		{
+			UIHandleSoldierStanceChange(sel, ANIM_STAND);
+		}
+		else
+		{
+			sel->usUIMovementMode = RUNNING;
+			gfPlotNewMovement     = TRUE;
+		}
+		sel->fUIMovementFast = 1;
+	}
+}
+
+
+// Alternative key map: R toggles between walking and running, and stands the
+// merc up from crouching or prone (taking over from S, which scrolls)
+static void HandleWalkRunToggleKey()
+{
+	SOLDIERTYPE* const sel = GetSelectedMan();
+	if (sel && sel->usUIMovementMode == RUNNING)
+	{
+		HandleStanceChangeFromUIKeys(ANIM_STAND);
+		sel->usUIMovementMode = WALKING;
+		sel->fUIMovementFast  = 0;
+		gfPlotNewMovement     = TRUE;
+	}
+	else
+	{
+		HandleRunKey();
+	}
+}
+
+
+// Alternative key map: WASD scroll the view (see ScrollWorld), Enter ends the
+// turn and R toggles walk/run. Returns whether the key was taken.
+static bool HandleAlternativeKeyMap(UINT32 const key, UIEventKind* const new_event)
+{
+	if (!gamepolicy(alternative_key_map)) return false;
+
+	switch (key)
+	{
+		case 'w':
+		case 'a':
+		case 's':
+		case 'd':
+			return true;
+
+		case SDLK_RETURN:
+			HandleEndTurnKey(new_event);
+			return true;
+
+		case 'r':
+			HandleWalkRunToggleKey();
+			return true;
+
+		default:
+			return false;
+	}
+}
+
+
 static void HandleModNone(UINT32 const key, UIEventKind* const new_event)
 {
+	if (HandleAlternativeKeyMap(key, new_event)) return;
+
 	switch (key)
 	{
 		case SDLK_TAB:
@@ -1473,28 +1569,7 @@ static void HandleModNone(UINT32 const key, UIEventKind* const new_event)
 
 		case 'c': HandleStanceChangeFromUIKeys(ANIM_CROUCH); break;
 
-		case 'd':
-			// End turn only if in combat and it is the player's turn
-			if ((gTacticalStatus.uiFlags & INCOMBAT) &&
-				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
-				// Nothing in hand and the Done button for whichever panel we're in must be enabled
-				!gpItemPointer &&
-				!gfDisableTacticalPanelButtons &&
-				(
-					(gsCurInterfacePanel == SM_PANEL && iSMPanelButtons[SM_DONE_BUTTON]->Enabled()) ||
-					(gsCurInterfacePanel == TEAM_PANEL && iTEAMPanelButtons[TEAM_DONE_BUTTON]->Enabled())
-				))
-			{
-				*new_event = I_ENDTURN;
-			}
-
-			// Go through the regular entry point so the battle state gets set up
-			// properly. It refuses when there is nothing in the sector to fight.
-			if (gamepolicy(can_enter_turnbased) && !(gTacticalStatus.uiFlags & INCOMBAT))
-			{
-				EnterCombatMode(OUR_TEAM);
-			}
-			break;
+		case 'd': HandleEndTurnKey(new_event); break;
 
 		case 'e':
 			// Cycle through all enemies known to the team
@@ -1571,25 +1646,7 @@ static void HandleModNone(UINT32 const key, UIEventKind* const new_event)
 
 		case 'p': HandleStanceChangeFromUIKeys(ANIM_PRONE); break;
 
-		case 'r':
-		{
-			SOLDIERTYPE* const sel = GetSelectedMan();
-			if (sel && !MercInWater(sel) && !(sel->uiStatusFlags & SOLDIER_ROBOT))
-			{
-				// Change selected merc to run
-				if (sel->usUIMovementMode != WALKING && sel->usUIMovementMode != RUNNING)
-				{
-					UIHandleSoldierStanceChange(sel, ANIM_STAND);
-				}
-				else
-				{
-					sel->usUIMovementMode = RUNNING;
-					gfPlotNewMovement     = TRUE;
-				}
-				sel->fUIMovementFast = 1;
-			}
-			break;
-		}
+		case 'r': HandleRunKey(); break;
 
 		case 's':
 			if (GetSelectedMan())
@@ -2252,7 +2309,8 @@ void GetKeyboardInput(UIEventKind* const puiNewEvent)
 					//UNLOCK UI
 					EscapeUILock( );
 				}
-				else if (InputEvent.usEvent == KEY_DOWN && InputEvent.usParam == SDLK_RETURN)
+				else if (InputEvent.usEvent == KEY_DOWN && InputEvent.usParam == SDLK_RETURN &&
+					!gamepolicy(alternative_key_map)) // Enter ends the turn there
 				{
 					// Cycle through enemies seen by the selected merc
 					if (SOLDIERTYPE* const sel = GetSelectedMan())
