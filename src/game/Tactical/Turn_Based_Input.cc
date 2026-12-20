@@ -3271,6 +3271,15 @@ static void HandleSelectMercSlot(UINT8 const ubPanelSlot, bool const force_selec
 	if (s != NULL)
 	{
 		HandleLocateSelectMerc(s, force_select);
+
+		// Always center the screen on the merc, even when already on screen
+		if (s->bInSector)
+		{
+			// Cancel any slide in progress, it would move the camera away again
+			gTacticalStatus.sSlideTarget = NOWHERE;
+			SetRenderCenter((INT16)s->dXPos, (INT16)s->dYPos);
+		}
+
 		ErasePath();
 		gfPlotNewMovement = TRUE;
 	}
