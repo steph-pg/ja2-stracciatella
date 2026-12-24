@@ -347,14 +347,11 @@ ItemHandleResult HandleItem(SOLDIERTYPE* const s, INT16 usGridNo, const INT8 bLe
 		BOOLEAN fAddingRaiseGunCost = FALSE;
 		GetAPChargeForShootOrStabWRTGunRaises(s, sTargetGridNo, TRUE, &fAddingTurningCost, &fAddingRaiseGunCost);
 
-		// If we are standing and are asked to turn AND raise gun, ignore raise gun...
-		if (gAnimControl[s->usAnimState].ubHeight == ANIM_STAND)
+		// Turning is free while standing
+		s->fDontChargeTurningAPs = fAddingTurningCost && gAnimControl[s->usAnimState].ubHeight == ANIM_STAND;
+		if (gAnimControl[s->usAnimState].ubHeight != ANIM_STAND)
 		{
-			if (fAddingRaiseGunCost) s->fDontChargeTurningAPs = TRUE;
-		}
-		else
-		{
-			// If raising gun, don't charge turning!
+			// If turning, don't charge raising the gun!
 			if (fAddingTurningCost) s->fDontChargeReadyAPs = TRUE;
 		}
 
@@ -877,14 +874,11 @@ ItemHandleResult HandleItem(SOLDIERTYPE* const s, INT16 usGridNo, const INT8 bLe
 			BOOLEAN fAddingRaiseGunCost = FALSE;
 			GetAPChargeForShootOrStabWRTGunRaises(s, sTargetGridNo, TRUE, &fAddingTurningCost, &fAddingRaiseGunCost);
 
-			// If we are standing and are asked to turn AND raise gun, ignore raise gun...
-			if (gAnimControl[s->usAnimState].ubHeight == ANIM_STAND)
+			// Turning is free while standing
+			s->fDontChargeTurningAPs = fAddingTurningCost && gAnimControl[s->usAnimState].ubHeight == ANIM_STAND;
+			if (gAnimControl[s->usAnimState].ubHeight != ANIM_STAND)
 			{
-				if (fAddingRaiseGunCost) s->fDontChargeTurningAPs = TRUE;
-			}
-			else
-			{
-				// If raising gun, don't charge turning!
+				// If turning, don't charge raising the gun!
 				if (fAddingTurningCost) s->fDontChargeReadyAPs = TRUE;
 			}
 		}

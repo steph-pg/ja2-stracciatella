@@ -1157,8 +1157,8 @@ UINT8 MinAPsToShootOrStab(SOLDIERTYPE& s, GridNo gridno, bool const add_turning_
 	// ATE: Look at stance
 	if (gAnimControl[s.usAnimState].ubHeight == ANIM_STAND)
 	{
-		// Don't charge turning if gun-ready
-		if (adding_raise_gun_cost) adding_turning_cost = FALSE;
+		// Turning is free while standing
+		adding_turning_cost = FALSE;
 	}
 	else
 	{
@@ -1175,16 +1175,10 @@ UINT8 MinAPsToShootOrStab(SOLDIERTYPE& s, GridNo gridno, bool const add_turning_
 		ap_cost += GetAPsForMeleeStance(s, gridno);
 	}
 
-	if (adding_turning_cost)
+	// Knives are thrown standing
+	if (adding_turning_cost && GCM->getItem(item)->getItemClass() != IC_THROWING_KNIFE)
 	{
-		if (GCM->getItem(item)->getItemClass() == IC_THROWING_KNIFE)
-		{
-			ap_cost += AP_LOOK_STANDING;
-		}
-		else
-		{
-			ap_cost += GetAPsToLook(&s);
-		}
+		ap_cost += GetAPsToLook(&s);
 	}
 
 	if (adding_raise_gun_cost)
