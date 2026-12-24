@@ -593,6 +593,8 @@ struct SOLDIERTYPE
 
 	INT16 sWalkToAttackGridNo;
 	INT16 sWalkToAttackWalkToCost;
+	UINT16 usWalkToAttackMovementMode; // not saved
+	UINT8 ubWalkToAttackStance; // not saved
 
 	BOOLEAN fForceShade;
 	UINT16 *pForcedShade;

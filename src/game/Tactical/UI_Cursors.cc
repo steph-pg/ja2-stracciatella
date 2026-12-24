@@ -608,6 +608,17 @@ static void DetermineCursorBodyLocation(SOLDIERTYPE* const s, BOOLEAN const disp
 }
 
 
+// Show the same cost as for the first aim level
+static void ShowMeleeHoverAPs(SOLDIERTYPE& s, GridNo const target)
+{
+	if (!(gTacticalStatus.uiFlags & INCOMBAT)) return;
+	if (!(gAnimControl[s.usAnimState].uiFlags & ANIM_STATIONARY)) return;
+
+	gsCurrentActionPoints          = CalcTotalAPsToAttack(&s, target, TRUE, 0);
+	gfUIDisplayActionPointsInvalid = !EnoughPoints(&s, gsCurrentActionPoints, 0, FALSE);
+}
+
+
 static UICursorID HandleKnifeCursor(SOLDIERTYPE* const s, GridNo const map_pos, BOOLEAN const activated, MouseMoveState const uiCursorFlags)
 {
 	HandleUIMovementCursor(s, uiCursorFlags, map_pos, MOVEUI_TARGET_MERCS);
@@ -680,6 +691,7 @@ static UICursorID HandleKnifeCursor(SOLDIERTYPE* const s, GridNo const map_pos, 
 		// Check if we are on a guy (who's not selected)!
 		if (gUIFullTarget && !(guiUIFullTargetFlags & SELECTED_MERC))
 		{
+			ShowMeleeHoverAPs(*s, map_pos);
 			DetermineCursorBodyLocation(s, TRUE, TRUE);
 			return KNIFE_HIT_UICURSOR;
 		}
@@ -761,6 +773,7 @@ static UICursorID HandlePunchCursor(SOLDIERTYPE* const s, GridNo const map_pos, 
 		// Check if we are on a guy (who's not selected)!
 		if (gUIFullTarget && !(guiUIFullTargetFlags & SELECTED_MERC))
 		{
+			ShowMeleeHoverAPs(*s, map_pos);
 			DetermineCursorBodyLocation(s, TRUE, TRUE);
 			return ACTION_PUNCH_RED;
 		}

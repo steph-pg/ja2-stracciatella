@@ -863,6 +863,9 @@ UINT8 CalcAPsToBurst(INT8 const bBaseActionPoints, OBJECTTYPE const& o)
 }
 
 
+static UINT8 GetAPsForMeleeStanceAfterMoving(SOLDIERTYPE const&, GridNo target);
+
+
 UINT8 CalcTotalAPsToAttack(SOLDIERTYPE * const s, GridNo const grid_no, bool const add_turning_cost, INT8 const aim_time)
 {
 	UINT16            ap_cost = 0;
@@ -900,7 +903,10 @@ UINT8 CalcTotalAPsToAttack(SOLDIERTYPE * const s, GridNo const grid_no, bool con
 			}
 			else
 			{
-				if (s->sWalkToAttackGridNo == grid_no)
+				UINT8 const stance = gAnimControl[s->usAnimState].ubEndHeight;
+				if (s->sWalkToAttackGridNo == grid_no &&
+					s->usWalkToAttackMovementMode == s->usUIMovementMode &&
+					s->ubWalkToAttackStance == stance)
 				{
 					// In order to avoid path calculations here all the time, save and check
 					// if it's changed!
@@ -945,9 +951,12 @@ UINT8 CalcTotalAPsToAttack(SOLDIERTYPE * const s, GridNo const grid_no, bool con
 					}
 
 					// Save old location!
-					s->sWalkToAttackGridNo = grid_no;
+					s->sWalkToAttackGridNo        = grid_no;
+					s->usWalkToAttackMovementMode = s->usUIMovementMode;
+					s->ubWalkToAttackStance       = stance;
 				}
 				ap_cost += s->sWalkToAttackWalkToCost;
+				if (s->sWalkToAttackWalkToCost > 0) ap_cost += GetAPsForMeleeStanceAfterMoving(*s, grid_no);
 			}
 			ap_cost += MinAPsToAttack(s, adjusted_grid_no, add_turning_cost);
 			ap_cost += aim_time;
@@ -958,7 +967,7 @@ UINT8 CalcTotalAPsToAttack(SOLDIERTYPE * const s, GridNo const grid_no, bool con
 }
 
 
-static UINT8 MinAPsToPunch(SOLDIERTYPE const&, GridNo, bool add_turning_cost);
+static UINT8 MinAPsToPunch(SOLDIERTYPE const&, GridNo);
 
 
 UINT8 MinAPsToAttack(SOLDIERTYPE * const s, GridNo const grid_no, bool const add_turning_cost, bool const after_moving)
@@ -981,7 +990,7 @@ UINT8 MinAPsToAttack(SOLDIERTYPE * const s, GridNo const grid_no, bool const add
 		case IC_GRENADE:
 		case IC_THROWN:         return MinAPsToThrow(*s, grid_no, add_turning_cost);
 		case IC_NONE:
-		case IC_PUNCH:          return MinAPsToPunch(*s, grid_no, add_turning_cost);
+		case IC_PUNCH:          return MinAPsToPunch(*s, grid_no);
 		default:                return 0;
 	}
 }
@@ -1078,6 +1087,54 @@ void GetAPChargeForShootOrStabWRTGunRaises(SOLDIERTYPE const* const s, GridNo gr
 }
 
 
+static bool IsMeleeAttacker(SOLDIERTYPE const& s)
+{
+	return !CREATURE_OR_BLOODCAT(&s) &&
+		GCM->getItem(s.inv[HANDPOS].usItem)->getItemClass() & (IC_NONE | IC_PUNCH | IC_BLADE);
+}
+
+
+// Must match EVENT_SoldierBeginPunchAttack and EVENT_SoldierBeginBladeAttack
+static UINT8 GetMeleeAttackStance(SOLDIERTYPE const& s, GridNo const gridno)
+{
+	bool const blade = GCM->getItem(s.inv[HANDPOS].usItem)->getItemClass() == IC_BLADE;
+	bool       low;
+	if (SOLDIERTYPE const* const tgt = WhoIsThere2(gridno, s.bLevel))
+	{
+		low = gAnimControl[tgt->usAnimState].ubEndHeight == ANIM_PRONE && (blade || IS_MERC_BODY_TYPE(&s));
+	}
+	else
+	{
+		low = blade && NewOKDestination(&s, gridno, FALSE, s.bLevel);
+	}
+	return low ? ANIM_CROUCH : ANIM_STAND;
+}
+
+
+static UINT8 GetAPsBetweenStances(UINT8 const from, UINT8 const to)
+{
+	if (from == to) return 0;
+	return (std::min(from, to) == ANIM_PRONE ? AP_PRONE : 0) +
+		(std::max(from, to) == ANIM_STAND ? AP_CROUCH : 0);
+}
+
+
+// Stance change after walking up to the target
+static UINT8 GetAPsForMeleeStanceAfterMoving(SOLDIERTYPE const& s, GridNo const target)
+{
+	if (!IsMeleeAttacker(s)) return 0;
+	return GetAPsBetweenStances(gAnimControl[s.usUIMovementMode].ubEndHeight, GetMeleeAttackStance(s, target));
+}
+
+
+// Stance change for an adjacent target
+static UINT8 GetAPsForMeleeStance(SOLDIERTYPE const& s, GridNo const gridno)
+{
+	if (gridno == NOWHERE || PythSpacesAway(s.sGridNo, gridno) != 1) return 0;
+	return GetAPsBetweenStances(gAnimControl[s.usAnimState].ubEndHeight, GetMeleeAttackStance(s, gridno));
+}
+
+
 UINT8 MinAPsToShootOrStab(SOLDIERTYPE& s, GridNo gridno, bool const add_turning_cost, bool const after_moving)
 {
 	OBJECTTYPE const& in_hand = s.inv[HANDPOS];
@@ -1110,6 +1167,13 @@ UINT8 MinAPsToShootOrStab(SOLDIERTYPE& s, GridNo gridno, bool const add_turning_
 	}
 
 	if (AM_A_ROBOT(&s)) adding_raise_gun_cost = FALSE;
+
+	if (GCM->getItem(item)->getItemClass() == IC_BLADE && IsMeleeAttacker(s))
+	{
+		adding_turning_cost   = FALSE;
+		adding_raise_gun_cost = FALSE;
+		ap_cost += GetAPsForMeleeStance(s, gridno);
+	}
 
 	if (adding_turning_cost)
 	{
@@ -1178,7 +1242,7 @@ UINT8 MinAPsToShootOrStab(SOLDIERTYPE& s, GridNo gridno, bool const add_turning_
 }
 
 
-static UINT8 MinAPsToPunch(SOLDIERTYPE const& s, GridNo gridno, bool const add_turning_cost)
+static UINT8 MinAPsToPunch(SOLDIERTYPE const& s, GridNo gridno)
 {
 	UINT8 ap = 4;
 
@@ -1188,27 +1252,12 @@ static UINT8 MinAPsToPunch(SOLDIERTYPE const& s, GridNo gridno, bool const add_t
 		return 0;
 	}
 
-	if (SOLDIERTYPE const* const tgt = WhoIsThere2(gridno, s.bTargetLevel))
+	if (SOLDIERTYPE const* const tgt = WhoIsThere2(gridno, s.bLevel))
 	{	// On a guy, get his gridno
 		gridno = tgt->sGridNo;
-
-		// Check if target is prone, if so, calc cost
-		if (gAnimControl[tgt->usAnimState].ubEndHeight == ANIM_PRONE)
-		{
-			ap += GetAPsToChangeStance(&s, ANIM_CROUCH);
-		}
-		else if (s.sGridNo == gridno)
-		{
-			ap += GetAPsToChangeStance(&s, ANIM_STAND);
-		}
 	}
 
-	if (add_turning_cost && s.sGridNo == gridno)
-	{
-		// Is it the same as he's facing?
-		UINT8 const direction = GetDirectionFromGridNo(gridno, &s);
-		if (direction != s.bDirection) ap += AP_LOOK_STANDING; // ATE: Use standing turn cost
-	}
+	ap += GetAPsForMeleeStance(s, gridno);
 
 	return ap;
 }

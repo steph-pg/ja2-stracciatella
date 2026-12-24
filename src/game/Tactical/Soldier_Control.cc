@@ -485,7 +485,7 @@ void	DoNinjaAttack( SOLDIERTYPE *pSoldier )
 			else
 			{
 				// CHECK OUR STANCE
-				if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_CROUCH )
+				if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_CROUCH && pSoldier->ubPendingDirection == NO_PENDING_DIRECTION )
 				{
 					// SET DESIRED STANCE AND SET PENDING ANIMATION
 					ChangeSoldierStance(pSoldier, ANIM_CROUCH);
@@ -879,6 +879,52 @@ static void HandleAnimationProfile(SOLDIERTYPE&, UINT16 usAnimState, BOOLEAN fRe
 static void SetSoldierLocatorOffsets(SOLDIERTYPE* pSoldier);
 
 
+static bool IsMeleeAttackAnim(UINT16 const state)
+{
+	switch (state)
+	{
+		case PUNCH:
+		case PUNCH_LOW:
+		case CROWBAR_ATTACK:
+		case NINJA_GOTOBREATH:
+		case NINJA_LOWKICK:
+		case NINJA_PUNCH:
+		case NINJA_SPINKICK:
+		case STAB:
+		case SLICE:
+		case CROUCH_STAB:
+		case DECAPITATE:
+			return true;
+		default:
+			return false;
+	}
+}
+
+
+// Turn to a melee target for free, after getting up
+static void BeginMeleeTurn(SOLDIERTYPE& s, UINT8 const direction, UINT8 const attack_height)
+{
+	s.ubPendingDirection = NO_PENDING_DIRECTION;
+	if (direction == s.bDirection)
+	{
+		EVENT_SetSoldierDesiredDirection(&s, direction);
+		return;
+	}
+
+	// The AI may cancel pending animations, so only use one if we have to get up
+	if (s.bTeam == OUR_TEAM || gAnimControl[s.usAnimState].ubEndHeight < attack_height)
+	{
+		s.ubPendingDirection = direction;
+	}
+	else
+	{
+		s.fDontChargeTurningAPs = TRUE;
+		EVENT_SetSoldierDesiredDirection(&s, direction);
+		EVENT_SetSoldierDirection(&s, direction);
+	}
+}
+
+
 void EVENT_InitNewSoldierAnim(SOLDIERTYPE* const pSoldier, UINT16 usNewState, UINT16 const usStartingAniCode, BOOLEAN const fForce)
 {
 	INT16   sAPCost = 0;
@@ -914,6 +960,24 @@ void EVENT_InitNewSoldierAnim(SOLDIERTYPE* const pSoldier, UINT16 usNewState, UI
 			}
 		}
 
+
+		// Turn before a melee attack, but get up first
+		if (IsMeleeAttackAnim(usNewState) && pSoldier->ubPendingDirection != NO_PENDING_DIRECTION)
+		{
+			ANIMCONTROLTYPE const& cur = gAnimControl[pSoldier->usAnimState];
+			if (cur.ubEndHeight >= gAnimControl[usNewState].ubHeight ||
+				(cur.ubEndHeight == ANIM_CROUCH && cur.uiFlags & ANIM_MOVING && !(gTacticalStatus.uiFlags & INCOMBAT)))
+			{
+				UINT8 const direction = pSoldier->ubPendingDirection;
+				pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+				pSoldier->usPendingAnimation = usNewState;
+				SoldierGotoStationaryStance(pSoldier);
+				pSoldier->fDontChargeTurningAPs = TRUE;
+				EVENT_SetSoldierDesiredDirectionForward(pSoldier, direction);
+				pSoldier->fTurningUntilDone = TRUE;
+				return;
+			}
+		}
 
 		// Check if we can restart this animation if it's the same as our current!
 		if ( usNewState == pSoldier->usAnimState )
@@ -6585,9 +6649,19 @@ void EVENT_SoldierBeginBladeAttack( SOLDIERTYPE *pSoldier, INT16 sGridNo, UINT8 
 
 	//}
 
-	// CHANGE DIRECTION AND GOTO ANIMATION NOW
-	EVENT_SetSoldierDesiredDirection( pSoldier, ubDirection );
-	EVENT_SetSoldierDirection( pSoldier, ubDirection );
+	if (CREATURE_OR_BLOODCAT(pSoldier))
+	{
+		// CHANGE DIRECTION AND GOTO ANIMATION NOW
+		EVENT_SetSoldierDesiredDirection( pSoldier, ubDirection );
+		EVENT_SetSoldierDirection( pSoldier, ubDirection );
+	}
+	else
+	{
+		SOLDIERTYPE const* const tgt = WhoIsThere2(sGridNo, pSoldier->bTargetLevel);
+		bool const low = tgt ? gAnimControl[tgt->usAnimState].ubEndHeight == ANIM_PRONE :
+			NewOKDestination(pSoldier, sGridNo, FALSE, pSoldier->bLevel);
+		BeginMeleeTurn(*pSoldier, ubDirection, low ? ANIM_CROUCH : ANIM_STAND);
+	}
 	// CHANGE TO ANIMATION
 
 	// DETERMINE ANIMATION TO PLAY
@@ -6680,7 +6754,7 @@ void EVENT_SoldierBeginBladeAttack( SOLDIERTYPE *pSoldier, INT16 sGridNo, UINT8 
 				case ANIM_PRONE:
 
 					// CHECK OUR STANCE
-					if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_CROUCH )
+					if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_CROUCH && pSoldier->ubPendingDirection == NO_PENDING_DIRECTION )
 					{
 						// SET DESIRED STANCE AND SET PENDING ANIMATION
 						ChangeSoldierStance(pSoldier, ANIM_CROUCH);
@@ -6722,7 +6796,6 @@ void EVENT_SoldierBeginPunchAttack( SOLDIERTYPE *pSoldier, INT16 sGridNo, UINT8 
 {
 	//UINT32 uiMercFlags;
 	UINT8 ubTDirection;
-	BOOLEAN fChangeDirection = FALSE;
 	UINT16	usItem;
 
 	// Get item in hand...
@@ -6741,15 +6814,8 @@ void EVENT_SoldierBeginPunchAttack( SOLDIERTYPE *pSoldier, INT16 sGridNo, UINT8 
 	SOLDIERTYPE* const pTSoldier = WhoIsThere2(pSoldier->sTargetGridNo, pSoldier->bLevel);
 	if (pTSoldier == NULL) return;
 
-	fChangeDirection = TRUE;
-
-
-	if ( fChangeDirection )
-	{
-			// CHANGE DIRECTION AND GOTO ANIMATION NOW
-		EVENT_SetSoldierDesiredDirection( pSoldier, ubDirection );
-		EVENT_SetSoldierDirection( pSoldier, ubDirection );
-	}
+	bool const low = gAnimControl[pTSoldier->usAnimState].ubEndHeight == ANIM_PRONE && IS_MERC_BODY_TYPE(pSoldier);
+	BeginMeleeTurn(*pSoldier, ubDirection, low ? ANIM_CROUCH : ANIM_STAND);
 
 
 	if (HAS_SKILL_TRAIT(pSoldier, MARTIALARTS) && !AreInMeanwhile() && usItem != CROWBAR)
@@ -6812,7 +6878,7 @@ void EVENT_SoldierBeginPunchAttack( SOLDIERTYPE *pSoldier, INT16 sGridNo, UINT8 
 				}
 				else
 				{
-					if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_CROUCH )
+					if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_CROUCH && pSoldier->ubPendingDirection == NO_PENDING_DIRECTION )
 					{
 						// SET DESIRED STANCE AND SET PENDING ANIMATION
 						ChangeSoldierStance(pSoldier, ANIM_CROUCH);
@@ -7282,12 +7348,7 @@ void HaultSoldierFromSighting( SOLDIERTYPE *pSoldier, BOOLEAN fFromSightingEnemy
 	// Below are the animations for attacks which do not involve an object.
 	// We use fTurningToShoot and pTempObject to check for other attacks.
 	bool fIsAttacking = pSoldier->usPendingAnimation == THROW_KNIFE ||
-			 pSoldier->usPendingAnimation == SLICE ||
-			 pSoldier->usPendingAnimation == STAB ||
-			 pSoldier->usPendingAnimation == CROUCH_STAB ||
-			 pSoldier->usPendingAnimation == PUNCH ||
-			 pSoldier->usPendingAnimation == PUNCH_LOW ||
-			 pSoldier->usPendingAnimation == CROWBAR_ATTACK;
+			 IsMeleeAttackAnim(pSoldier->usPendingAnimation);
 
 	// OK, check if we were going to throw something, and give it back if so!
 	if (fIsThrowing && fFromSightingEnemy)
