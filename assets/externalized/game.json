@@ -49,6 +49,12 @@
   //  Stracciatella standard value: 1.0
   "game_durations_multiplier": 1.0,
 
+  //  Speeds up militia turns: animation delays of the acting militia soldier are multiplied by this value.
+  //  0 is as fast as possible. Firing animations keep their normal speed.
+  //  Minimum: 0, Maximum: 1
+  //  vanilla setting: 1.0
+  "militia_turn_speed_factor": 1.0,
+
   //  --------------------------------------------------
   //  Gameplay settings
   //  --------------------------------------------------

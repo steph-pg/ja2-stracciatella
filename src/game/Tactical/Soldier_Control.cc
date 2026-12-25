@@ -17,6 +17,7 @@
 #include "Faces.h"
 #include "Font_Control.h"
 #include "GameInstance.h"
+#include "GamePolicy.h"
 #include "GameSettings.h"
 #include "Game_Clock.h"
 #include "HImage.h"
@@ -4950,6 +4951,15 @@ void SetSoldierAniSpeed(SOLDIERTYPE* pSoldier)
 		CalculateSoldierAniSpeed( pSoldier, pStatsSoldier );
 	}
 
+	// Speed up the acting militia soldier, except when firing
+	if ( gTacticalStatus.uiFlags & INCOMBAT &&
+		pSoldier->bTeam == MILITIA_TEAM &&
+		pSoldier->uiStatusFlags & SOLDIER_UNDERAICONTROL &&
+		!( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIRE ) )
+	{
+		pSoldier->sAniDelay = static_cast<INT16>( pSoldier->sAniDelay * gamepolicy(militia_turn_speed_factor) );
+	}
+
 	AdjustAniSpeed( pSoldier );
 
 	if (_KeyDown(SDLK_SPACE))
@@ -8931,6 +8941,7 @@ void SetSoldierAsUnderAiControl( SOLDIERTYPE *pSoldierToSet )
 	}
 
 	pSoldierToSet->uiStatusFlags |= SOLDIER_UNDERAICONTROL;
+	if (pSoldierToSet->bTeam == MILITIA_TEAM) SetSoldierAniSpeed(pSoldierToSet);
 }
 
 
