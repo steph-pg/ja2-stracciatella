@@ -109,6 +109,17 @@ properties:
       Will dropped items always be visible to the player, regardless of distance?
 
       Vanilla setting: `false`
+  night_vision_reduction_factor:
+    type: number
+    minimum: 0
+    maximum: 1.5
+    title: Night vision reduction factor
+    description: |
+      Scales how much darkness reduces vision on the surface, for everyone. Underground is not affected.
+      0 is no reduction, 0.5 is half the vanilla reduction, values above 1 make nights darker.
+      Sight range at night in tiles: 26 at 0, 18 at 0.5, 11 at 1, 3 at 1.5
+
+      Vanilla setting: `1`
   multiple_interrupts:
     type: boolean
     title: Multiple interrupts
@@ -356,6 +367,13 @@ properties:
           close to going down in favour of the shot.
 
           Vanilla setting: `false`
+      avoid_light_tiles_at_night:
+        type: boolean
+        title: Avoid light at night
+        description: |
+          At night, AI soldiers path around lit tiles the player can see.
+
+          Vanilla setting: `false`
     required:
       - better_aiming_choice
       - threshold_cth_head
@@ -421,6 +439,13 @@ properties:
       - `Unnoticed` - none of them has seen the merc
 
       Enemies out of your sight are never counted, and neither is what an enemy only heard or was told by a teammate.
+
+      Vanilla setting: `false`
+  informative_tooltips:
+    type: boolean
+    title: Informative tooltips
+    description: |
+      Displays modifiers in hover boxes, revealing hidden mechanics.
 
       Vanilla setting: `false`
   skip_sleep_explanation:
@@ -677,6 +702,14 @@ properties:
       Mercs, militia and enemy soldiers plot their paths through windows too, hopping through them
       like over a fence. An intact window gets smashed, cutting the jumper a little.
       Civilians and creatures never do, and AI soldiers only once they are on red alert or above.
+
+      Vanilla setting: `false`
+  diagonally_interactable_doors:
+    type: boolean
+    title: Diagonally interactable doors
+    description: |
+      Open or close doors diagonally (unless AI-controlled), which reduces exposure when clearing rooms.
+      The merc must already stand on a tile adjacent to the door. Also affects switches.
 
       Vanilla setting: `false`
   imp:

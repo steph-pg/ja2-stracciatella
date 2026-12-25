@@ -52,6 +52,10 @@ elif [[ "$CI_TARGET" == "linux-mingw64" ]]; then
 
 elif [[ "$CI_TARGET" == "mac" ]]; then
   export CONFIGURE_CMD="${CONFIGURE_CMD} -DCMAKE_TOOLCHAIN_FILE=./cmake/toolchain-macos.cmake -DCPACK_GENERATOR=Bundle"
+  if [[ "$(uname -m)" == "x86_64" ]]; then
+    # fltk and gtest are not installed via Homebrew on Intel Macs (see ci-setup.sh)
+    export CONFIGURE_CMD="${CONFIGURE_CMD} -DLOCAL_FLTK_LIB=ON -DLOCAL_GTEST_LIB=ON"
+  fi
   export BUILD_TOOL_ARGS="-- -j 4"
 
 elif [[ "$CI_TARGET" == "android" ]]; then
@@ -98,6 +102,17 @@ if [[ "$CI_TARGET" == "linux" ]]; then
   $BUILD_CMD --target package-appimage
 elif [[ "$CI_TARGET" == "android" ]]; then
   cp ./outputs/apk/${ANDROID_BUILD_TYPE,,}/app-${ANDROID_BUILD_TYPE,,}.apk "./$PACKAGE_NAME"
+elif [[ "$CI_TARGET" == "mac" ]]; then
+  # hdiutil on the macOS runners sometimes fails with "Resource busy" while
+  # creating the disk image, so try the package a few times
+  for attempt in 1 2 3; do
+    $BUILD_CMD --target package && break
+    if [[ "$attempt" == 3 ]]; then
+      exit 1
+    fi
+    echo "## creating the package failed, trying again"
+    sleep 15
+  done
 else
   $BUILD_CMD --target package
 fi

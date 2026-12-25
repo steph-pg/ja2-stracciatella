@@ -53,6 +53,7 @@
 
 #include "ContentManager.h"
 #include "GameInstance.h"
+#include "GamePolicy.h"
 
 #include <string_theory/format>
 #include <string_theory/string>
@@ -243,9 +244,13 @@ static bool DecayOppListValue(int8_t& value)
 
 INT16 AdjustMaxSightRangeForEnvEffects(INT8 bLightLevel, INT16 sDistVisible)
 {
-	INT16 sNewDist = 0;
+	int iPercent = gbLightSighting[ 0 ][ bLightLevel ];
+	if (bLightLevel > NORMAL_LIGHTLEVEL_DAY && gWorldSector.z == 0)
+	{
+		iPercent = 100 - static_cast<int>((100 - iPercent) * gamepolicy(night_vision_reduction_factor));
+	}
 
-	sNewDist = sDistVisible * gbLightSighting[ 0 ][ bLightLevel ] / 100;
+	INT16 sNewDist = sDistVisible * iPercent / 100;
 
 	// Adjust it based on weather...
 	if ( guiEnvWeather & ( WEATHER_FORECAST_SHOWERS | WEATHER_FORECAST_THUNDERSHOWERS ) )
@@ -1040,6 +1045,9 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 	}
 	else if (bLightLevel > NORMAL_LIGHTLEVEL_DAY + 5)
 	{
+		// night bonuses never extend sight beyond the daylight range
+		int const iMaxWithBonus = std::max(sDistVisible, int(MaxDistanceVisible()));
+
 		if (IsWearingPoweredNightGear(*pSoldier, NIGHTGOGGLES) || IsWearingPoweredNightGear(*pSoldier, UVGOGGLES) ||
 			pSoldier->ubBodyType == BLOODCAT || AM_A_ROBOT(pSoldier))
 		{
@@ -1070,6 +1078,7 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 
 		// give one step better vision for people with nightops
 		sDistVisible += 1 * NUM_SKILL_TRAITS(pSoldier, NIGHTOPS);
+		sDistVisible = std::min(sDistVisible, iMaxWithBonus);
 	}
 
 
