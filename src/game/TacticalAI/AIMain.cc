@@ -555,6 +555,7 @@ void EndAIGuysTurn(SOLDIERTYPE& s)
 	// End this NPC's control, move to next dude
 	EndRadioLocator(&s);
 	s.uiStatusFlags   &= ~SOLDIER_UNDERAICONTROL;
+	if (s.bTeam == MILITIA_TEAM) SetSoldierAniSpeed(&s);
 	s.fTurnInProgress  = FALSE;
 	s.bMoved           = TRUE;
 	s.bBypassToGreen   = FALSE;

@@ -1,5 +1,7 @@
 #include "DefaultGamePolicy.h"
 #include "Types.h"
+#include "Input.h"
+#include <algorithm>
 
 DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 {
@@ -12,6 +14,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	f_draw_item_shadow = gp.getOptionalBool("draw_item_shadow", true);
 	target_fps = gp.getOptionalInt("target_fps", 40);
 	game_durations_multiplier = gp.getOptionalDouble("game_durations_multiplier", 1.0);
+	militia_turn_speed_factor = std::clamp(gp.getOptionalDouble("militia_turn_speed_factor", 1.0), 1.0, 10.0);
 
 	starting_cash_easy = gp.getOptionalInt("starting_cash_easy", 45000);
 	starting_cash_medium = gp.getOptionalInt("starting_cash_medium", 35000);
@@ -19,6 +22,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 
 	f_drop_everything = gp.getOptionalBool("drop_everything");
 	f_all_dropped_visible = gp.getOptionalBool("all_drops_visible");
+	night_vision_reduction_factor = std::clamp(gp.getOptionalDouble("night_vision_reduction_factor", 1.0), 0.0, 1.5);
 
 	multiple_interrupts = gp.getOptionalBool("multiple_interrupts");
 	muzzle_flashes_reveal_location = gp.getOptionalBool("muzzle_flashes_reveal_location");
@@ -193,6 +197,7 @@ bool DefaultGamePolicy::isHotkeyEnabled(UIMode mode, HotkeyModifier modifier, ui
 		{
 			switch(key)
 			{
+				case SDLK_END:
 				case 'j':         return extra_hotkeys;
 			}
 		}

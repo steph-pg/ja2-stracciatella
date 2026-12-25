@@ -702,6 +702,11 @@ static INT32 LineOfSightTest(GridNo start_pos, FLOAT dStartZ, GridNo end_pos, FL
 		iDistance += 1;
 	}
 
+	if (FIXEDPT_FRACTIONAL_RESOLUTION % iDistance == 0)
+	{	// see visual explanation in #2587
+		iDistance += 1;
+	}
+
 	if ( iDistance > iSightLimit)
 	{
 		// out of visual range
@@ -3256,8 +3261,6 @@ INT8 FireBulletGivenTarget(SOLDIERTYPE* const pFirer, const FLOAT dEndX, const F
 	FLOAT dStartX;
 	FLOAT dStartY;
 
-	DOUBLE ddOrigHorizAngle;
-	DOUBLE ddOrigVerticAngle;
 	DOUBLE ddHorizAngle;
 	DOUBLE ddVerticAngle;
 	DOUBLE ddAdjustedHorizAngle;
@@ -3286,14 +3289,19 @@ INT8 FireBulletGivenTarget(SOLDIERTYPE* const pFirer, const FLOAT dEndX, const F
 	d2DDistance = Distance2D( dDeltaX, dDeltaY );
 	iDistance = (INT32) d2DDistance;
 
+	DOUBLE ddOrigHorizAngle = atan2(dDeltaY, dDeltaX);
+	DOUBLE ddOrigVerticAngle = atan2(dDeltaZ, (d2DDistance * 2.56f));
+
 	if ( d2DDistance != iDistance )
 	{
 		iDistance += 1;
 		d2DDistance = (FLOAT) ( iDistance);
 	}
 
-	ddOrigHorizAngle = atan2( dDeltaY, dDeltaX );
-	ddOrigVerticAngle = atan2( dDeltaZ, (d2DDistance * 2.56f) );
+	if (FIXEDPT_FRACTIONAL_RESOLUTION % iDistance == 0)
+	{	// see visual explanation in #2587
+		iDistance += 1;
+	}
 
 	ubShots = 1;
 
@@ -3382,7 +3390,8 @@ INT8 FireBulletGivenTarget(SOLDIERTYPE* const pFirer, const FLOAT dEndX, const F
 			ddVerticAngle = ddOrigVerticAngle;
 
 			// first bullet, roll to hit...
-			if (sHitBy > 0)
+			// fake bullet's sHitBy is always 0
+			if (fFake || sHitBy > 0)
 			{
 				// calculate by hand (well, without angles) to match LOS
 				pBullet->qIncrX = FloatToFixed( dDeltaX / (FLOAT)iDistance );
@@ -3434,7 +3443,7 @@ INT8 FireBulletGivenTarget(SOLDIERTYPE* const pFirer, const FLOAT dEndX, const F
 
 		// NB we can only apply correction for leftovers if the bullet is going to hit
 		// because otherwise the increments are not right for the calculations!
-		if (pBullet->sHitBy > 0)
+		if (fFake || pBullet->sHitBy > 0)
 		{
 			pBullet->qCurrX += ( FloatToFixed( dDeltaX ) - pBullet->qIncrX * iDistance ) / 2;
 			pBullet->qCurrY += ( FloatToFixed( dDeltaY ) - pBullet->qIncrY * iDistance ) / 2;

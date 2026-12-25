@@ -4225,6 +4225,7 @@ void ExitCombatMode( )
 
 			// remove AI controlled flag
 			pSoldier->uiStatusFlags &= ~SOLDIER_UNDERAICONTROL;
+			if (pSoldier->bTeam == MILITIA_TEAM) SetSoldierAniSpeed(pSoldier);
 		}
 	}
 
