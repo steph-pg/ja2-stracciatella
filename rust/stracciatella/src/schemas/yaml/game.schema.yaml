@@ -64,12 +64,13 @@ properties:
       Stracciatella default value: `1`
   militia_turn_speed_factor:
     type: number
-    minimum: 0
-    maximum: 1
+    minimum: 1
+    maximum: 10
     title: Militia turn speed factor
     description: |
-      Speeds up militia turns: animation delays of the acting militia soldier are multiplied by this value.
-      0 is as fast as possible. Firing animations keep their normal speed.
+      Speeds up militia turns: the acting militia soldier is animated this many times faster.
+      Movement tops out at about 3, higher values still speed up turning and aiming.
+      Firing animations keep their normal speed.
 
       Vanilla setting: `1`
   starting_cash_easy:
