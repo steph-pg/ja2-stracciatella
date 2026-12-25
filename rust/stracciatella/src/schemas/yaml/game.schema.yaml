@@ -63,6 +63,16 @@ properties:
       to 1.15 this would be slowed down to once every 460 milliseconds.
 
       Stracciatella default value: `1`
+  militia_turn_speed_factor:
+    type: number
+    minimum: 0
+    maximum: 1
+    title: Militia turn speed factor
+    description: |
+      Speeds up militia turns: animation delays of the acting militia soldier are multiplied by this value.
+      0 is as fast as possible. Firing animations keep their normal speed.
+
+      Vanilla setting: `1`
   starting_cash_easy:
     $ref: types/int32.schema.yaml
     title: Starting cash on easy difficulty
