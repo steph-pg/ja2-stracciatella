@@ -446,6 +446,8 @@ properties:
     title: Informative tooltips
     description: |
       Displays modifiers in hover boxes, revealing hidden mechanics.
+      Also lists the mercs a merc gets along with, and the ones they cannot stand,
+      when hovering their portrait in the mapscreen.
 
       Vanilla setting: `false`
   skip_sleep_explanation:

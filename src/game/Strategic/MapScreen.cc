@@ -675,6 +675,8 @@ static void UpdateFaceRegionHelpText(void)
 	if (!fChanged) return;
 
 	g_face_help_merc = s;
+	// SetFastHelpText() keeps the old background rect in the mapscreen
+	FreeBackgroundRectPending(gCharInfoFaceRegion.FastHelpRect);
 	gCharInfoFaceRegion.SetFastHelpText(s != NULL ? BuildRelationsHelpText(*s) : ST::string{});
 }
 
