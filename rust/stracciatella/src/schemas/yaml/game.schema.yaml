@@ -97,6 +97,17 @@ properties:
       Will dropped items always be visible to the player, regardless of distance?
 
       Vanilla setting: `false`
+  night_vision_reduction_factor:
+    type: number
+    minimum: 0
+    maximum: 1.5
+    title: Night vision reduction factor
+    description: |
+      Scales how much darkness reduces vision on the surface, for everyone. Underground is not affected.
+      0 is no reduction, 0.5 is half the vanilla reduction, values above 1 make nights darker.
+      Sight range at night in tiles: 26 at 0, 18 at 0.5, 11 at 1, 3 at 1.5
+
+      Vanilla setting: `1`
   multiple_interrupts:
     type: boolean
     title: Multiple interrupts
