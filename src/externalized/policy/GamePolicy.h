@@ -35,7 +35,7 @@ public:
 
 	int32_t target_fps;
 	double game_durations_multiplier;
-	double militia_turn_speed_factor;     // animation delay multiplier for militia acting in turn-based combat
+	double militia_turn_speed_factor;     // animation speed multiplier for militia acting in turn-based combat (1 - 10)
 
 	int32_t starting_cash_easy;
 	int32_t starting_cash_medium;

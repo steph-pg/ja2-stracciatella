@@ -4971,7 +4971,7 @@ void SetSoldierAniSpeed(SOLDIERTYPE* pSoldier)
 		pSoldier->uiStatusFlags & SOLDIER_UNDERAICONTROL &&
 		!( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIRE ) )
 	{
-		pSoldier->sAniDelay = static_cast<INT16>( pSoldier->sAniDelay * gamepolicy(militia_turn_speed_factor) );
+		pSoldier->sAniDelay = static_cast<INT16>( pSoldier->sAniDelay / gamepolicy(militia_turn_speed_factor) );
 	}
 
 	AdjustAniSpeed( pSoldier );
