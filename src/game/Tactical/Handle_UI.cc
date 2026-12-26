@@ -2490,6 +2490,9 @@ BOOLEAN SelectedMercCanAffordMove(  )
 		return EnoughPoints(sel, gsCurrentActionPoints, 0, TRUE);
 	}
 
+	// Price a first step through a window the same way the path was plotted
+	sel->fPathThroughWindows = _KeyDown( SHIFT );
+
 	// Take the first direction!
 	UINT16 sAPCost = PtsToMoveDirection(sel, guiPathingData[0]);
 	sAPCost += GetAPsToChangeStance(sel, gAnimControl[sel->usUIMovementMode].ubHeight);
