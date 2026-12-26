@@ -458,8 +458,9 @@
   "merc_online_max_days": 2,
 
   //  An AIM merc may sign a contract elsewhere (and refuse to extend with you) no matter how much
-  //  time is left on their contract; the less time left, the more likely. In vanilla offers only
-  //  come in the last 3 days. Mercs on a 2-week contract still stay for its whole duration.
+  //  time is left on their contract. In vanilla offers only come in the last 3 days; with this on,
+  //  earlier days use the same daily chance as the first of those (1% per experience level).
+  //  Mercs on a 2-week contract still stay for its whole duration.
   //  vanilla setting: false
   "aim_offers_any_time_left": true,
 
