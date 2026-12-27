@@ -180,6 +180,13 @@ static void FreezeInterfaceForEnemyTurn(void)
 static void EndInterrupt(BOOLEAN fMarkInterruptOccurred);
 
 
+// A muzzle flash does not outlast the turn or interrupt it was seen in
+static void SpendMuzzleFlashes()
+{
+	if (gamepolicy(muzzle_flashes_reveal_location)) TurnOffEveryonesMuzzleFlashes();
+}
+
+
 void EndTurn( UINT8 ubNextTeam )
 {
 	//Check for enemy pooling (add enemies if there happens to be more than the max in the
@@ -201,6 +208,8 @@ void EndTurn( UINT8 ubNextTeam )
 	}
 	else
 	{
+		SpendMuzzleFlashes();
+
 		AddPossiblePendingEnemiesToBattle();
 
 		//InitEnemyUIBar( );
@@ -246,6 +255,8 @@ void EndAITurn( void )
 			// want to use this too at some point
 			s->bOldLife = s->bLife;
 		}
+
+		SpendMuzzleFlashes();
 
 		gTacticalStatus.ubCurrentTeam++;
 		BeginTeamTurn( gTacticalStatus.ubCurrentTeam );
@@ -702,6 +713,9 @@ static void EndInterrupt(BOOLEAN fMarkInterruptOccurred)
 	else
 	{
 		gTacticalStatus.fInterruptOccurred = FALSE;
+
+		// not when an interrupt loop ends it: that side has yet to react to the flash
+		SpendMuzzleFlashes();
 	}
 
 	// Loop through all mercs and see if any passed on this interrupt
