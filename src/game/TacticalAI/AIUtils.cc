@@ -186,6 +186,10 @@ UINT8 ShootingStanceChange( SOLDIERTYPE * pSoldier, ATTACKTYPE * pAttack, INT8 b
 	bStanceNum = 0;
 	uiCurrChanceOfDamage = 0;
 
+	// rate this attack's target, not the previous one's
+	pSoldier->bTargetLevel     = pAttack->bTargetLevel;
+	pSoldier->bTargetCubeLevel = pAttack->bTargetCubeLevel;
+
 	bAPsAfterAttack = pSoldier->bActionPoints - pAttack->ubAPCost - GetAPsToReadyWeapon( pSoldier, pSoldier->usAnimState );
 	if (bAPsAfterAttack < AP_CROUCH)
 	{

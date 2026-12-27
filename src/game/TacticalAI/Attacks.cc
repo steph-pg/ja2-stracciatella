@@ -138,7 +138,9 @@ static bool FindShotTarget(SOLDIERTYPE* const pSoldier, SOLDIERTYPE* const pOppo
 		return true;
 	}
 
-	if ((bKnowledge == HEARD_THIS_TURN || bKnowledge == HEARD_LAST_TURN) &&
+	// a sighting outranks a noise, so knowledge may still say seen after a shot is heard
+	if ((bKnowledge == HEARD_THIS_TURN || bKnowledge == HEARD_LAST_TURN ||
+			bKnowledge == SEEN_THIS_TURN || bKnowledge == SEEN_LAST_TURN) &&
 		gfLastKnownOppLocIsShot[pSoldier->ubID][pOpponent->ubID] &&
 		gsLastKnownOppLoc[pSoldier->ubID][pOpponent->ubID] != NOWHERE)
 	{
@@ -234,6 +236,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 	InitAttackType(&BestSuppression);
 	INT32 iBestSuppressionValue = 0;
 
+	// the chance to hit depends on these, so they follow each opponent below
+	INT8 const bOldTargetLevel     = pSoldier->bTargetLevel;
+	INT8 const bOldTargetCubeLevel = pSoldier->bTargetCubeLevel;
+
 	// hang a pointer into active soldier's personal opponent list
 	//pbPersOL = &(pSoldier->bOppList[0]);
 
@@ -252,6 +258,9 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		ShotTarget target;
 		if (!FindShotTarget(pSoldier, pOpponent, fShootUnseen, target))
 			continue;  // next opponent
+
+		pSoldier->bTargetLevel     = target.bLevel;
+		pSoldier->bTargetCubeLevel = 0;
 
 		// seen by a team-mate only
 		bool const fSpotted = !target.fNotInSight && pSoldier->bOppList[pOpponent->ubID] != SEEN_CURRENTLY;
@@ -368,7 +377,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 
 		// if we can't REALLY hit at all
 		if (ubChanceToReallyHit == 0)
+		{
+			ConsiderSuppression(pSoldier, pOpponent, target, ubMinAPcost, fMaySuppress, BestSuppression, iBestSuppressionValue);
 			continue;          // next opponent
+		}
 
 		// really limit knife throwing so it doesn't look wrong
 		if ( GCM->getItem(pSoldier->usAttackingWeapon)->getItemClass() == IC_THROWING_KNIFE && (ubChanceToReallyHit < 30 || ( PythSpacesAway( pSoldier->sGridNo, pOpponent->sGridNo ) > CalcMaxTossRange( pSoldier, THROWING_KNIFE, FALSE ) / 2 ) ) )
@@ -429,6 +441,9 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			pBestShot->ubAPCost            = ubMinAPcost + ubBestAimTime;
 		}
 	}
+
+	pSoldier->bTargetLevel     = bOldTargetLevel;
+	pSoldier->bTargetCubeLevel = bOldTargetCubeLevel;
 
 	if (!pBestShot->ubPossible && BestSuppression.ubPossible)
 	{
