@@ -180,6 +180,13 @@ static void FreezeInterfaceForEnemyTurn(void)
 static void EndInterrupt(BOOLEAN fMarkInterruptOccurred);
 
 
+// A muzzle flash does not outlast the turn or interrupt it was seen in
+static void SpendMuzzleFlashes()
+{
+	if (gamepolicy(muzzle_flashes_reveal_location)) TurnOffEveryonesMuzzleFlashes();
+}
+
+
 void EndTurn( UINT8 ubNextTeam )
 {
 	//Check for enemy pooling (add enemies if there happens to be more than the max in the
@@ -201,6 +208,8 @@ void EndTurn( UINT8 ubNextTeam )
 	}
 	else
 	{
+		SpendMuzzleFlashes();
+
 		AddPossiblePendingEnemiesToBattle();
 
 		//InitEnemyUIBar( );
@@ -246,6 +255,8 @@ void EndAITurn( void )
 			// want to use this too at some point
 			s->bOldLife = s->bLife;
 		}
+
+		SpendMuzzleFlashes();
 
 		gTacticalStatus.ubCurrentTeam++;
 		BeginTeamTurn( gTacticalStatus.ubCurrentTeam );
@@ -712,6 +723,9 @@ static void EndInterrupt(BOOLEAN fMarkInterruptOccurred)
 	else
 	{
 		gTacticalStatus.fInterruptOccurred = FALSE;
+
+		// not when an interrupt loop ends it: that side has yet to react to the flash
+		SpendMuzzleFlashes();
 	}
 
 	// Loop through all mercs and see if any passed on this interrupt
@@ -1334,7 +1348,7 @@ BOOLEAN InterruptDuel( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pOpponent)
 
 	// Seeing someone who cannot see back is normally worth a free interrupt. A muzzle
 	// flash hands that out far too readily though: it lights the firer up for everyone in
-	// range regardless of facing, and in the dark it is precisely the onlookers the firer
+	// range who faces them, and in the dark it is precisely the onlookers the firer
 	// cannot see who pick them up, so the whole squad would react for free. Under
 	// muzzle_flashes_reveal_location a sighting made by flash alone wins on points
 	// like any other.

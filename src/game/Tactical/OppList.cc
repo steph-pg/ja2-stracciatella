@@ -946,6 +946,16 @@ INT16 MaxDistanceVisible( void )
 }
 
 
+// Within one direction step, like the muzzle flash checks in HearNoise() and NoticeUnseenAttacker()
+static bool IsFacingGridNo(SOLDIERTYPE const& s, GridNo const gridno)
+{
+	INT8 const bDir = (INT8)GetDirectionToGridNoFromGridNo(s.sGridNo, gridno);
+	return s.bDirection == bDir ||
+		s.bDirection == OneCDirection(bDir) ||
+		s.bDirection == OneCCDirection(bDir);
+}
+
+
 INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjectDir, INT16 sSubjectGridNo, INT8 bLevel)
 {
 	int sDistVisible;
@@ -953,7 +963,8 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 	// IMPORTANT! WhoIsThere2 can return a null-pointer for grid calcs
 	const SOLDIERTYPE* const pSubject = WhoIsThere2(sSubjectGridNo, bLevel);
 	// muzzleflash can only considered if there is actually a soldier on the grid_no
-	BOOLEAN const hasMuzzleFlash = pSubject && pSubject->fMuzzleFlash;
+	BOOLEAN const hasMuzzleFlash = pSubject && pSubject->fMuzzleFlash &&
+		(!gamepolicy(muzzle_flashes_reveal_location) || IsFacingGridNo(*pSoldier, sSubjectGridNo));
 
 	if (pSoldier->uiStatusFlags & SOLDIER_MONSTER)
 	{
