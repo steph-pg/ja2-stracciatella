@@ -5769,8 +5769,8 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 	// Interrupts are allowed on that look, so whoever picks the firer up by the flash can
 	// react to them. The spotter has to meet the standard conditions and win an interrupt
 	// duel: gfMuzzleFlashSighting denies them the free interrupt they would otherwise get
-	// for seeing someone who cannot see back, which in the dark is every onlooker the flash
-	// reveals the firer to. A shot in the dark is therefore not a free reaction for the
+	// for seeing someone who cannot see back, which in the dark is every onlooker facing
+	// the flash. A shot in the dark is therefore not a free reaction for the
 	// whole squad. The attack busy count was decremented at the top of this function, so
 	// the shot itself no longer blocks the duel.
 	if ( gamepolicy(muzzle_flashes_reveal_location) &&
