@@ -1642,12 +1642,11 @@ void StructureHit(BULLET* const pBullet, const UINT16 usStructureID, const INT32
 		{
 			RemoveBullet(pBullet);
 
-			// Reduce attacker count!
+			// Ignite first, so the attack is not over before the blast
+			IgniteExplosion(attacker, 0, adjustedGridNo, C1, level);
+
 			SLOGD("Freeing up attacker - end of LAW fire");
 			FreeUpAttacker(attacker);
-
-			IgniteExplosion(attacker, 0, adjustedGridNo, C1, level);
-			//FreeUpAttacker(attacker);
 
 			return;
 		}
@@ -1656,12 +1655,11 @@ void StructureHit(BULLET* const pBullet, const UINT16 usStructureID, const INT32
 		{
 			RemoveBullet(pBullet);
 
-			// Reduce attacker count!
+			// Ignite first, so the attack is not over before the blast
+			IgniteExplosion(attacker, 0, adjustedGridNo, TANK_SHELL, sZPos >= WALL_HEIGHT);
+
 			SLOGD("Freeing up attacker - end of TANK fire");
 			FreeUpAttacker(attacker);
-
-			IgniteExplosion(attacker, 0, adjustedGridNo, TANK_SHELL, sZPos >= WALL_HEIGHT);
-			//FreeUpAttacker(attacker);
 
 			return;
 		}
