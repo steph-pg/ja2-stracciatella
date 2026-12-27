@@ -257,11 +257,58 @@ static UINT16 EnemyGroupOffensePoints(const GROUP* pGroup)
 }
 
 
+//Offense points of a head of troops once converted to the garrison's composition.
+static INT32 GarrisonForceOffensePoints(INT32 iGarrisonID, INT32 iHeadCount)
+{
+	return iHeadCount * (400 + 2 * gArmyComp[ gGarrisonGroup[ iGarrisonID ].ubComposition ].bElitePercentage) / 100;
+}
+
+
+//Two thirds of the re-rated defence is about the bar vanilla applied.
+static bool AssaultForceIsStrongEnough(INT32 iOffensePoints, INT32 iDefencePoints)
+{
+	return iOffensePoints * 3 >= iDefencePoints * 2;
+}
+
+
+static bool AssaultHeadCountIsStrongEnough(INT32 iGarrisonID, INT32 iHeadCount, UINT16 usDefencePoints)
+{
+	if( saipolicy(improved_sector_evaluation) )
+	{
+		return AssaultForceIsStrongEnough( GarrisonForceOffensePoints( iGarrisonID, iHeadCount ), usDefencePoints );
+	}
+	return iHeadCount * 3 >= usDefencePoints;
+}
+
+
+//Head count that matches the defenders, capped at the maximum team size.
+static INT32 AssaultHeadCountWanted(INT32 iGarrisonID, UINT16 usDefencePoints)
+{
+	INT32 const iPointsPer100 = GarrisonForceOffensePoints( iGarrisonID, 100 );
+	return std::min<INT32>( MAX_STRATEGIC_TEAM_SIZE, (usDefencePoints * 100 + iPointsPer100 - 1) / iPointsPer100 );
+}
+
+
+//Chance in percent that the queen commits a force of the maximum allowed size.
+static INT32 AssaultWillingness(INT32 iGarrisonID, INT32 iHeadCount, UINT16 usDefencePoints)
+{
+	if( saipolicy(improved_sector_evaluation) )
+	{ //Halved, as the defence points are about twice vanilla's.
+		return GarrisonForceOffensePoints( iGarrisonID, iHeadCount ) * 50 / usDefencePoints;
+	}
+	return iHeadCount * 100 / usDefencePoints;
+}
+
+
 static BOOLEAN PlayerForceTooStrong(UINT8 ubSectorID, UINT16 usOffensePoints, UINT16* pusDefencePoints)
 {
 	SGPSector sSector(ubSectorID);
 
 	*pusDefencePoints = CalcSectorDefencePoints( sSector, 5 );
+	if( saipolicy(improved_sector_evaluation) )
+	{
+		return !AssaultForceIsStrongEnough( usOffensePoints, *pusDefencePoints );
+	}
 	if( *pusDefencePoints > usOffensePoints )
 	{
 		return TRUE;
@@ -996,6 +1043,13 @@ static BOOLEAN ReinforcementsApproved(INT32 iGarrisonID, UINT16* pusDefencePoint
 										gArmyComp[ gGarrisonGroup[ iGarrisonID ].ubComposition ].bElitePercentage * 4 +
 										gubGarrisonReinforcementsDenied[ iGarrisonID ];
 	usOffensePoints = usOffensePoints * gArmyComp[ gGarrisonGroup[ iGarrisonID ].ubComposition ].bDesiredPopulation / 100;
+	if( saipolicy(improved_sector_evaluation) )
+	{ //Rate the force that would actually be sent.
+		UINT8 ubExtra;
+		INT32 const iRequested = GarrisonReinforcementsRequested( iGarrisonID, &ubExtra );
+		usOffensePoints = (UINT16)GarrisonForceOffensePoints( iGarrisonID,
+				std::max( {0, iRequested, AssaultHeadCountWanted( iGarrisonID, *pusDefencePoints )} ) );
+	}
 
 	SLOGD("Reinforcement check for {}: offense {} vs defence {} (militia {}/{}/{} green/regular/elite, {} mercs), denial credit {}.",
 			sSector, usOffensePoints, *pusDefencePoints,
@@ -1005,7 +1059,9 @@ static BOOLEAN ReinforcementsApproved(INT32 iGarrisonID, UINT16* pusDefencePoint
 			(int)PlayerMercsInSector(sSector),
 			(int)gubGarrisonReinforcementsDenied[ iGarrisonID ]);
 
-	if( usOffensePoints > *pusDefencePoints )
+	if( saipolicy(improved_sector_evaluation) ?
+			AssaultForceIsStrongEnough( usOffensePoints, *pusDefencePoints ) :
+			usOffensePoints > *pusDefencePoints )
 	{
 		return TRUE;
 	}
@@ -1393,8 +1449,14 @@ void CheckEnemyControlledSector( UINT8 ubSectorID )
 			{ //We have a staging group
 				if( GroupAtFinalDestination( pGroup ) )
 				{
+					if( saipolicy(improved_sector_evaluation) )
+					{ //The extra troops come out of the queen's pool.
+						INT32 const iExtra = std::clamp<INT32>( giReinforcementPool, 0, pGroup->pEnemyGroup->ubPendingReinforcements );
+						pGroup->pEnemyGroup->ubPendingReinforcements = (UINT8)iExtra;
+					}
 					if( pGroup->pEnemyGroup->ubPendingReinforcements )
 					{
+						UINT8 const ubOldSize = pGroup->ubGroupSize;
 						if( pGroup->pEnemyGroup->ubPendingReinforcements > 4 )
 						{
 							UINT8 ubNum = (UINT8)(3 + Random( 3 ));
@@ -1411,10 +1473,19 @@ void CheckEnemyControlledSector( UINT8 ubSectorID )
 							pGroup->pEnemyGroup->ubPendingReinforcements = 0;
 							ValidateLargeGroup( pGroup );
 						}
+						if( saipolicy(improved_sector_evaluation) )
+						{
+							giReinforcementPool -= pGroup->ubGroupSize - ubOldSize;
+						}
 					}
 					else if (pGroup->ubSector.AsByte() != gGarrisonGroup[pSector->ubGarrisonID].ubSectorID)
 					{
-						MoveSAIGroupToSector( &pGroup, gGarrisonGroup[ pSector->ubGarrisonID ].ubSectorID, DIRECT, pGroup->pEnemyGroup->ubIntention );
+						UINT8 ubIntention = pGroup->pEnemyGroup->ubIntention;
+						if( saipolicy(improved_sector_evaluation) && ubIntention == STAGING )
+						{ //Only REINFORCEMENTS groups garrison the sector they take.
+							ubIntention = REINFORCEMENTS;
+						}
+						MoveSAIGroupToSector( &pGroup, gGarrisonGroup[ pSector->ubGarrisonID ].ubSectorID, DIRECT, ubIntention );
 					}
 				}
 				//else the group is on route to stage hopefully...
@@ -1630,6 +1701,19 @@ static void RecalculateGarrisonWeight(INT32 iGarrisonID)
 	gGarrisonGroup[ iGarrisonID ].bWeight = (INT8)iWeight;
 }
 
+static void RecalculateAllWeights()
+{
+	for( size_t i = 0; i < gGarrisonGroup.size(); i++ )
+	{
+		RecalculateGarrisonWeight( i );
+	}
+	for( PATROL_GROUP& p : gPatrolGroup )
+	{
+		RecalculatePatrolWeight( p );
+	}
+}
+
+
 void RecalculateSectorWeight( UINT8 ubSectorID )
 {
 	for( size_t i = 0; i < gGarrisonGroup.size(); i++ )
@@ -1795,12 +1879,12 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 	// Size the assault to the sector's actual defenders rather than only to the desired
 	// garrison size. Vanilla sends roughly desiredPopulation regardless of how much
 	// militia is present, so a well-defended town gets attacked by too small a force.
-	// Aim instead for the head count the decimation check below treats as viable
-	// (approved*3 >= usDefencePoints). Only ever grows the force, and stays bounded by
-	// MAX_STRATEGIC_TEAM_SIZE (and, further down, by the available reinforcement pool).
+	// Aim instead for a force that matches the defenders. Only ever grows the force, and
+	// stays bounded by MAX_STRATEGIC_TEAM_SIZE (and, further down, by the available
+	// reinforcement pool).
 	if( saipolicy(improved_sector_evaluation) )
 	{
-		INT32 const iDefenceDrivenForce = std::min<INT32>(MAX_STRATEGIC_TEAM_SIZE, (usDefencePoints + 2) / 3);
+		INT32 const iDefenceDrivenForce = AssaultHeadCountWanted( iDstGarrisonID, usDefencePoints );
 		if( iDefenceDrivenForce > iMaxReinforcementsAllowed )
 		{
 			iMaxReinforcementsAllowed = iDefenceDrivenForce;
@@ -1840,12 +1924,13 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 		 * used to send the group whatever the odds:  the approval upstream rates the garrison's desired
 		 * composition, not the group actually at hand.  Returning FALSE lets the caller carry on
 		 * looking for somewhere this group can be useful. */
+		INT32 const iOffensePoints = GarrisonForceOffensePoints( iDstGarrisonID, pGroup->ubGroupSize );
 		if( saipolicy(improved_sector_evaluation) &&
-				EnemyGroupOffensePoints( pGroup ) <= usDefencePoints )
+				!AssaultForceIsStrongEnough( iOffensePoints, usDefencePoints ) )
 		{
-			SLOGD("Group #{} at {} was not reassigned to {}: its offense {} does not beat the sector's defence {}.",
+			SLOGD("Group #{} at {} was not reassigned to {}: its offense {} is too weak for the sector's defence {}.",
 					(int)pGroup->ubGroupID, pGroup->ubSector, dstSector,
-					EnemyGroupOffensePoints( pGroup ), usDefencePoints);
+					iOffensePoints, usDefencePoints);
 			return FALSE;
 		}
 
@@ -1881,7 +1966,7 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 		}
 		iReinforcementsApproved = std::min(iReinforcementsRequested, giReinforcementPool);
 
-		if( iReinforcementsApproved * 3 < usDefencePoints )
+		if( !AssaultHeadCountIsStrongEnough( iDstGarrisonID, iReinforcementsApproved, usDefencePoints ) )
 		{ //The enemy force that would be sent would likely be decimated by the player forces.
 			BankGarrisonReinforcementsDenied( iDstGarrisonID );
 			SLOGD("No reinforcements sent from palace to {}: the {} troops the pool can spare would be decimated by {} defence points.  Denial credit raised to {}.",
@@ -1899,7 +1984,7 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 		//player's force and the queen's.
 		if( ubNumExtraReinforcements && fLimitMaxTroopsAllowable && iReinforcementsApproved == iMaxReinforcementsAllowed )
 		{
-			iChance = (iReinforcementsApproved + ubNumExtraReinforcements) * 100 / usDefencePoints;
+			iChance = AssaultWillingness( iDstGarrisonID, iReinforcementsApproved + ubNumExtraReinforcements, usDefencePoints );
 			if( !Chance( iChance ) )
 			{
 				SLOGD("No reinforcements sent from palace to {}: force is capped at the max allowable {} and the {}% willingness roll failed.",
@@ -1953,6 +2038,12 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 			//Send the lowest of the two:  number requested or number available
 
 			iReinforcementsApproved = std::min(iReinforcementsRequested, iReinforcementsAvailable);
+			if( saipolicy(improved_sector_evaluation) )
+			{ //The extra troops only cover what the garrison and the pool can't.
+				ubNumExtraReinforcements = (UINT8)std::clamp<INT32>(
+						std::min(iReinforcementsRequested - iReinforcementsApproved, giReinforcementPool),
+						0, ubNumExtraReinforcements );
+			}
 			if( iReinforcementsApproved > iMaxReinforcementsAllowed - ubNumExtraReinforcements )
 			{ //The force isn't strong enough, but the queen isn't willing to apply extra resources
 				SLOGD("Reinforcements for {} trimmed from {} to {} troops: the queen is unwilling to commit extra resources beyond the max allowable {}.",
@@ -1960,7 +2051,7 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 						iMaxReinforcementsAllowed - ubNumExtraReinforcements, iMaxReinforcementsAllowed);
 				iReinforcementsApproved = iMaxReinforcementsAllowed - ubNumExtraReinforcements;
 			}
-			else if( (iReinforcementsApproved + ubNumExtraReinforcements) * 3 < usDefencePoints )
+			else if( !AssaultHeadCountIsStrongEnough( iDstGarrisonID, iReinforcementsApproved + ubNumExtraReinforcements, usDefencePoints ) )
 			{ //The enemy force that would be sent would likely be decimated by the player forces.
 				BankGarrisonReinforcementsDenied( iDstGarrisonID );
 				SLOGD("No reinforcements sent from {} to {}: the {} troops available (plus {} extra) would be decimated by {} defence points.  Denial credit raised to {}.",
@@ -1978,7 +2069,7 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 			//player's force and the queen's.
 			if( iReinforcementsApproved + ubNumExtraReinforcements == iMaxReinforcementsAllowed && usDefencePoints )
 			{
-				iChance = (iReinforcementsApproved + ubNumExtraReinforcements) * 100 / usDefencePoints;
+				iChance = AssaultWillingness( iDstGarrisonID, iReinforcementsApproved + ubNumExtraReinforcements, usDefencePoints );
 				if( !Chance( iChance ) )
 				{
 					SLOGD("No reinforcements sent from {} to {}: force is capped at the max allowable {} and the {}% willingness roll failed.",
@@ -2128,6 +2219,11 @@ void EvaluateQueenSituation()
 	INT32 iRandom, iWeight;
 	UINT32 uiOffset;
 	UINT16 usDefencePoints;
+
+	if( saipolicy(improved_sector_evaluation) )
+	{ //The weights depend on time and pending groups, so they may be stale.
+		RecalculateAllWeights();
+	}
 
 	// figure out how long it shall be before we call this again
 
@@ -3665,12 +3761,27 @@ static void SendGroupToPool(GROUP** pGroup)
 }
 
 
+//Returns true if the search for a garrison is over.
+static bool OfferGroupToGarrison(INT32 iGarrisonID, GROUP** pGroup)
+{
+	UINT16 usDefencePoints;
+	if( saipolicy(improved_sector_evaluation) )
+	{ //Only the group at hand counts, and a refusal banks no denial credit.
+		usDefencePoints = CalcSectorDefencePoints( SGPSector(gGarrisonGroup[ iGarrisonID ].ubSectorID), 4 );
+		return SendReinforcementsForGarrison( iGarrisonID, usDefencePoints, pGroup );
+	}
+	if( !ReinforcementsApproved( iGarrisonID, &usDefencePoints ) ) return false;
+	//Vanilla stops looking as soon as a garrison is approved, whether or not it got served.
+	SendReinforcementsForGarrison( iGarrisonID, usDefencePoints, pGroup );
+	return true;
+}
+
+
 static void ReassignAIGroup(GROUP** pGroup)
 {
 	constexpr size_t NO_LAST_INDEX = static_cast<size_t>(-1);
 
 	INT32 iWeight, iRandom;
-	UINT16 usDefencePoints;
 	size_t uiReloopLastIndex = NO_LAST_INDEX;
 	UINT8 ubSectorID;
 
@@ -3683,6 +3794,11 @@ static void ReassignAIGroup(GROUP** pGroup)
 	//First thing to do, is teleport the group to be AT the sector he is currently moving from.  Otherwise, the
 	//strategic pathing can break if the group is between sectors upon reassignment.
 	SetEnemyGroupSector(**pGroup, ubSectorID);
+
+	if( saipolicy(improved_sector_evaluation) )
+	{
+		RecalculateAllWeights();
+	}
 
 	if( giRequestPoints <= 0  )
 	{ //we have no request for reinforcements, so send the group to Meduna for reassignment in the pool.
@@ -3709,10 +3825,8 @@ static void ReassignAIGroup(GROUP** pGroup)
 						EnemyPermittedToAttackSector( NULL, gGarrisonGroup[ i ].ubSectorID ) &&
 						GarrisonRequestingMinimumReinforcements( i ) )
 				{ //This is the group that gets the reinforcements!
-					if( ReinforcementsApproved( i, &usDefencePoints ) &&
-							( SendReinforcementsForGarrison( i, usDefencePoints, pGroup ) ||
-								!saipolicy(improved_sector_evaluation) ) )
-					{ //Vanilla stops looking as soon as a garrison is approved, whether or not it got served.
+					if( OfferGroupToGarrison( i, pGroup ) )
+					{
 						return;
 					}
 				}
@@ -3740,10 +3854,8 @@ static void ReassignAIGroup(GROUP** pGroup)
 						EnemyPermittedToAttackSector( NULL, gGarrisonGroup[ i ].ubSectorID ) &&
 						GarrisonRequestingMinimumReinforcements( i ) )
 				{ //This is the group that gets the reinforcements!
-					if( ReinforcementsApproved( i, &usDefencePoints ) &&
-							( SendReinforcementsForGarrison( i, usDefencePoints, pGroup ) ||
-								!saipolicy(improved_sector_evaluation) ) )
-					{ //Vanilla stops looking as soon as a garrison is approved, whether or not it got served.
+					if( OfferGroupToGarrison( i, pGroup ) )
+					{
 						return;
 					}
 				}
@@ -3781,7 +3893,8 @@ static void ReassignAIGroup(GROUP** pGroup)
 		uiReloopLastIndex = gPatrolGroup.size() - 1;
 	}
 
-	for (size_t i = 0; i <= uiReloopLastIndex; i++)
+	//The index is still NO_LAST_INDEX if no patrol group wants reinforcements.
+	for (size_t i = 0; i < gPatrolGroup.size() && i <= uiReloopLastIndex; i++)
 	{
 		RecalculatePatrolWeight(gPatrolGroup[i]);
 		iWeight = gPatrolGroup[ i ].bWeight;
