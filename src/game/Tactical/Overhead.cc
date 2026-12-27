@@ -5680,7 +5680,11 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 
 		if (pSoldier->uiStatusFlags & SOLDIER_PC)
 		{
+			// Unlocking the UI ends our team's flashes, but the others have yet to look for this one
+			BOOLEAN const fFlash = gamepolicy(muzzle_flashes_reveal_location) && pSoldier->fMuzzleFlash;
+			if (fFlash) pSoldier->fMuzzleFlash = FALSE;
 			UnSetUIBusy(pSoldier);
+			if (fFlash) pSoldier->fMuzzleFlash = TRUE;
 		}
 		else
 		{
@@ -5775,6 +5779,12 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 		gfMuzzleFlashSighting = TRUE;
 		HandleSight( *pSoldier, SIGHT_LOOK | SIGHT_INTERRUPT | SIGHT_RADIO );
 		gfMuzzleFlashSighting = FALSE;
+
+		// Nobody interrupted our merc, so the flash is over
+		if ( pSoldier->bTeam == OUR_TEAM && gTacticalStatus.ubCurrentTeam == OUR_TEAM )
+		{
+			EndMuzzleFlash( pSoldier );
+		}
 	}
 
 	// A shot fired back at the firer spends the flash that gave them away: in turn-based
