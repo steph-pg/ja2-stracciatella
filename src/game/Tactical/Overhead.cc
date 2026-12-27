@@ -5744,7 +5744,12 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 
 	if ( gTacticalStatus.uiFlags & CHECK_SIGHT_AT_END_OF_ATTACK )
 	{
+		// This look allows no interrupts, so leave the flash for the one below
+		BOOLEAN const fFlash = gamepolicy(muzzle_flashes_reveal_location) &&
+			(gTacticalStatus.uiFlags & INCOMBAT) && pSoldier && pSoldier->fMuzzleFlash;
+		if (fFlash) pSoldier->fMuzzleFlash = FALSE;
 		AllTeamsLookForAll( FALSE );
+		if (fFlash) pSoldier->fMuzzleFlash = TRUE;
 
 		// call fov code
 		FOR_EACH_IN_TEAM(pSightSoldier, OUR_TEAM)
