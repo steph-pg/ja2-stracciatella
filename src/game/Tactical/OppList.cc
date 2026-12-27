@@ -2275,7 +2275,6 @@ static void ResetLastKnownLocs(SOLDIERTYPE const& s)
 		gsLastSeenOppLoc[s.ubID][tgt_id] = NOWHERE;
 		// IAN added this June 14/97
 		gsPublicLastKnownOppLoc[s.bTeam][tgt_id] = NOWHERE;
-		gsPublicLastSeenOppLoc[s.bTeam][tgt_id] = NOWHERE;
 	}
 }
 
@@ -2741,6 +2740,14 @@ void RadioSightings(SOLDIERTYPE* const pSoldier, SOLDIERTYPE* const about, UINT8
 		// AS THE PUBLIC KNOWLEDGE, SO WE WILL REPLACE THE PUBLIC KNOWLEDGE
 		SLOGD("UPDATE PUBLIC: soldier {} SEEING soldier {}",
 			pSoldier->ubID, pOpponent->ubID);
+
+		// a sighting that is over still tells the team where it was
+		if (*pPersOL > SEEN_CURRENTLY && gsLastSeenOppLoc[pSoldier->ubID][pOpponent->ubID] != NOWHERE)
+		{
+			gsPublicLastSeenOppLoc[ubTeamToRadioTo][pOpponent->ubID] = gsLastSeenOppLoc[pSoldier->ubID][pOpponent->ubID];
+			gbPublicLastSeenOppLevel[ubTeamToRadioTo][pOpponent->ubID] = gbLastSeenOppLevel[pSoldier->ubID][pOpponent->ubID];
+		}
+
 		UpdatePublic(ubTeamToRadioTo, pOpponent, *pPersOL,
 				gsLastKnownOppLoc[pSoldier->ubID][pOpponent->ubID],
 				gbLastKnownOppLevel[pSoldier->ubID][pOpponent->ubID]);
