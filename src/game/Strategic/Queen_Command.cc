@@ -38,6 +38,9 @@
 #include "Logger.h"
 #include "Drugs_And_Alcohol.h"
 #include "JAScreens.h"
+#include "GameInstance.h"
+#include "ContentManager.h"
+#include "policy/GamePolicy.h"
 
 //The sector information required for the strategic AI.  Contains the number of enemy troops,
 //as well as intentions, etc.
@@ -1020,6 +1023,8 @@ static void AddEnemiesToBattle(GROUP const& g, UINT8 const strategic_insertion_c
 		default: throw std::logic_error("Invalid direction passed to AddEnemiesToBattle()");
 	}
 
+	bool const sam_counterattack = gamepolicy(sam_reinforcements_march_at_night) && g.pEnemyGroup->fSamCounterattack;
+
 	UINT8            n_total   = n_admins + n_troops + n_elites;
 	UINT8            curr_slot = 0;
 	MAPEDGEPOINTINFO edgepoint_info;
@@ -1032,7 +1037,7 @@ static void AddEnemiesToBattle(GROUP const& g, UINT8 const strategic_insertion_c
 			roll < n_elites + n_troops ? --n_troops, SOLDIER_CLASS_ARMY  :
 			(--n_admins, SOLDIER_CLASS_ADMINISTRATOR);
 
-		SOLDIERTYPE& s = *TacticalCreateEnemySoldier(sc);
+		SOLDIERTYPE& s = *TacticalCreateEnemySoldier(sc, sam_counterattack);
 		s.ubGroupID = g.ubGroupID;
 		s.ubInsertionDirection = desired_direction;
 		// Setup the position
