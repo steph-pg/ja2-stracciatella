@@ -3135,19 +3135,20 @@ static INT8 DecideActionBlack(SOLDIERTYPE* pSoldier)
 					// look around for a worthy target (which sets BestShot.ubPossible)
 					CalcBestShot(pSoldier,&BestShot);
 
-					if (pSoldier->bTeam == OUR_TEAM && BestShot.ubChanceToReallyHit < 30)
-					{
-						// skip firing, our chance isn't good enough
-						BestShot.ubPossible = FALSE;
-					}
-
 					// be as picky about targets we don't see ourselves as on red alert
 					if (BestShot.ubPossible && gamepolicy(enemy_shoot_unseen) &&
 						pSoldier->bOppList[BestShot.opponent->ubID] != SEEN_CURRENTLY)
 					{
 						UnseenShot const shot = DecideUnseenShot(pSoldier, BestShot, 0);
-						if (shot == UnseenShot::HOLD) BestShot.ubPossible = FALSE;
 						fUnseenBurst = shot == UnseenShot::BURST;
+						// fall back to the opponents we do see
+						if (shot == UnseenShot::HOLD) CalcBestShot(pSoldier, &BestShot, true);
+					}
+
+					if (pSoldier->bTeam == OUR_TEAM && BestShot.ubChanceToReallyHit < 30)
+					{
+						// skip firing, our chance isn't good enough
+						BestShot.ubPossible = FALSE;
 					}
 
 					if (BestShot.ubPossible)
