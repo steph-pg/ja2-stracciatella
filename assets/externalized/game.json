@@ -190,6 +190,11 @@
   //  vanilla setting: false
   "diagonally_interactable_doors": false,
 
+  //  Show the number of enemies garrisoning a sector while one of your mercs is there to count them.
+  //  It goes back to a question mark once the mercs leave.
+  //  vanilla setting: false
+  "show_garrison_size": true,
+
   //  IMP creation tweaks
   "imp": {
     //  IMP attribute point defaults:

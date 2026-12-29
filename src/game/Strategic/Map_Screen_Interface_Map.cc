@@ -11,6 +11,7 @@
 #include "Font_Control.h"
 #include "Game_Clock.h"
 #include "GameInstance.h"
+#include "GamePolicy.h"
 #include "HImage.h"
 #include "Interface.h"
 #include "Line.h"
@@ -3516,14 +3517,16 @@ UINT32 WhatPlayerKnowsAboutEnemiesInSector(const SGPSector& sSector)
 	//Special case flag used when players encounter enemies in a sector, then retreat.  The number of enemies
 	//will display on mapscreen until time is compressed.  When time is compressed, the flag is cleared, and
 	//a question mark is displayed to reflect that the player no longer knows.
-	if (CanMercsScoutThisSector(sSector) ||
+	bool const fMercsScouting = CanMercsScoutThisSector(sSector);
+	if (fMercsScouting ||
 		CanNearbyMilitiaScoutThisSector(sSector) ||
 		( uiSectorFlags & SF_PLAYER_KNOWS_ENEMIES_ARE_HERE ) )
 	{
 		// if the enemies are stationary (i.e. mercs attacking a garrison)
-		if (NumStationaryEnemiesInSector(sSector) > 0)
+		if (NumStationaryEnemiesInSector(sSector) > 0 &&
+			!(fMercsScouting && gamepolicy(show_garrison_size)))
 		{
-			// inside a garrison - hide their # (show question mark) to match what the PBI is showing
+			// inside a garrison - hide their # (show question mark), unless mercs are there to count them
 			return KNOWS_THEYRE_THERE;
 		}
 		else
