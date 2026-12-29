@@ -2161,6 +2161,22 @@ void SlideTo(SOLDIERTYPE* const tgt, const BOOLEAN fSetLocator)
 }
 
 
+// Center the camera on the soldier, even when it is already on screen, switch
+// to its level and flash its locator (removing any other locator).
+static void CenterOnEnemy(SOLDIERTYPE* const tgt)
+{
+	FOR_EACH_SOLDIER(s)
+	{
+		if (s->bInSector) s->fFlashLocator = FALSE;
+	}
+
+	// Cancel any slide in progress, it would move the camera away again
+	gTacticalStatus.sSlideTarget = NOWHERE;
+	ChangeInterfaceLevel(tgt->bLevel);
+	LocateSoldier(tgt, 10); // 10: force centering even when on screen
+}
+
+
 void SlideToLocation(const INT16 sDestGridNo)
 {
 	if (sDestGridNo == NOWHERE) return;
@@ -4675,7 +4691,7 @@ void CycleThroughKnownEnemies( )
 			if (s->ubID > usStartToLook)
 			{
 				usStartToLook = s->ubID;
-				SlideTo(s, SETANDREMOVEPREVIOUSLOCATOR);
+				CenterOnEnemy(s);
 				return;
 			}
 			else
@@ -4714,8 +4730,7 @@ void CycleVisibleEnemies( SOLDIERTYPE *pSrcSoldier )
 			s->ubID > pSrcSoldier->ubLastEnemyCycledID)
 		{
 			pSrcSoldier->ubLastEnemyCycledID = s->ubID;
-			SlideTo(s, SETANDREMOVEPREVIOUSLOCATOR);
-			ChangeInterfaceLevel(s->bLevel);
+			CenterOnEnemy(s);
 			return;
 		}
 	}
@@ -4734,8 +4749,7 @@ void CycleVisibleEnemies( SOLDIERTYPE *pSrcSoldier )
 			s->ubID > pSrcSoldier->ubLastEnemyCycledID)
 		{
 			pSrcSoldier->ubLastEnemyCycledID = s->ubID;
-			SlideTo(s, SETANDREMOVEPREVIOUSLOCATOR);
-			ChangeInterfaceLevel(s->bLevel);
+			CenterOnEnemy(s);
 			return;
 		}
 	}
