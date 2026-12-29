@@ -1589,8 +1589,17 @@ static void PlanCoverAfterShot(SOLDIERTYPE* const pSoldier, ATTACKTYPE const& at
 		CalcAPsToBurst(CalcActionPoints(pSoldier), pSoldier->inv[attack.bWeaponIn]) : pSoldier->bAimTime);
 	INT8 const bAPsAfter = pSoldier->bActionPoints - ubShotAPs;
 
+	// firing again at the same target needs no turning, raising or change of target
+	INT8 const bFullAPs = CalcActionPoints(pSoldier);
+	INT8 const bAimSkill = EffectiveMarksmanship(pSoldier);
+	UINT8 ubNextShotAPs = BaseAPsToShootOrStab(bFullAPs, bAimSkill, pSoldier->inv[attack.bWeaponIn]);
+	if (attack.bWeaponIn == HANDPOS && IsValidSecondHandShot(pSoldier))
+	{
+		ubNextShotAPs = std::max(ubNextShotAPs, BaseAPsToShootOrStab(bFullAPs, bAimSkill, pSoldier->inv[SECONDHANDPOS]));
+	}
+
 	// with another shot still affordable, the next decision deals with it
-	if (bAPsAfter >= ubRawAPCost) return;
+	if (bAPsAfter >= ubNextShotAPs) return;
 
 	INT16 sCover = CoverReachableWith(pSoldier, bAPsAfter);
 	if (sCover == NOWHERE && !pSoldier->bDoBurst && pSoldier->bAimTime > 0 &&
