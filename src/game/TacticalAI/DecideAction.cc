@@ -2263,8 +2263,8 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 				bHidePts = -99;
 			}
 
-			// while one of the three main RED REACTIONS remains viable
-			while ((bSeekPts > -90) || (bHelpPts > -90) || (bHidePts > -90))
+			// while one of the main RED REACTIONS remains viable
+			while ((bSeekPts > -90) || (bHelpPts > -90) || (bHidePts > -90) || (bWatchPts > -90))
 			{
 				// if SEEKING is possible and at least as desirable as helping or hiding
 				if ( (bSeekPts > -90) && (bSeekPts >= bHelpPts) && (bSeekPts >= bHidePts) && (bSeekPts >= bWatchPts ) )
