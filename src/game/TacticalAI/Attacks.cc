@@ -208,7 +208,7 @@ static void ConsiderSuppression(SOLDIERTYPE* const pSoldier, SOLDIERTYPE* const 
 }
 
 
-void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
+void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot, bool const fSeenOnly)
 {
 	INT32 iAttackValue;
 	INT32 iThreatValue;
@@ -256,7 +256,7 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			continue;          // next merc
 
 		ShotTarget target;
-		if (!FindShotTarget(pSoldier, pOpponent, fShootUnseen, target))
+		if (!FindShotTarget(pSoldier, pOpponent, fShootUnseen && !fSeenOnly, target))
 			continue;  // next opponent
 
 		pSoldier->bTargetLevel     = target.bLevel;
