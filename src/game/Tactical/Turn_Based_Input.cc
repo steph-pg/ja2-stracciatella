@@ -1511,8 +1511,18 @@ static void HandleModNone(UINT32 const key, UIEventKind* const new_event)
 			break;
 
 		case 'e':
-			// Cycle through all enemies known to the team
-			CycleThroughKnownEnemies();
+			// Cycle through enemies seen by the selected merc
+			if (SOLDIERTYPE* const sel = GetSelectedMan())
+			{
+				if (sel->bOppCnt > 0)
+				{
+					CycleVisibleEnemies(sel);
+				}
+				else
+				{
+					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[NO_ENEMIES_IN_SIGHT_STR]);
+				}
+			}
 			break;
 
 		case 'f':
@@ -2268,18 +2278,8 @@ void GetKeyboardInput(UIEventKind* const puiNewEvent)
 				}
 				else if (InputEvent.usEvent == KEY_DOWN && InputEvent.usParam == SDLK_RETURN)
 				{
-					// Cycle through enemies seen by the selected merc
-					if (SOLDIERTYPE* const sel = GetSelectedMan())
-					{
-						if (sel->bOppCnt > 0)
-						{
-							CycleVisibleEnemies(sel);
-						}
-						else
-						{
-							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[NO_ENEMIES_IN_SIGHT_STR]);
-						}
-					}
+					// Cycle through all enemies known to the team
+					CycleThroughKnownEnemies();
 				}
 			}
 		}
