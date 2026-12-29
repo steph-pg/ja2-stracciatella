@@ -140,6 +140,8 @@ public:
 
 	bool thrown_knives_stay_clean;        // Thrown knives that hit someone are not turned into bloody knives
 
+	bool show_garrison_size;              // Show the number of garrisoned enemies while mercs are in the sector
+
 	/* IMP */
 	int8_t imp_attribute_max;             // IMP character attribute maximum 0 to 100, vanilla 85
 	int8_t imp_attribute_min;             // IMP character attribute minimum 0 to imp_attribute_max, vanilla 35

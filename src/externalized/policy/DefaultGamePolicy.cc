@@ -108,6 +108,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	shot_locks_damage_contents = gp.getOptionalBool("shot_locks_damage_contents", false);
 	path_through_windows = gp.getOptionalBool("path_through_windows", false);
 	thrown_knives_stay_clean = gp.getOptionalBool("thrown_knives_stay_clean", false);
+	show_garrison_size = gp.getOptionalBool("show_garrison_size", true);
 
 	auto imp = gp["imp"].toObject();
 	imp_load_saved_merc_by_nickname = imp.getOptionalBool("load_saved_merc_by_nickname");

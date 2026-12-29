@@ -714,6 +714,14 @@ properties:
       The merc must already stand on a tile adjacent to the door. Also affects switches.
 
       Vanilla setting: `false`
+  show_garrison_size:
+    type: boolean
+    title: Show garrison size
+    description: |
+      Show the number of enemies garrisoning a sector while one of your mercs is there to count them.
+      It goes back to a question mark once the mercs leave.
+
+      Vanilla setting: `false`
   imp:
     type: object
     title: IMP specific settings
