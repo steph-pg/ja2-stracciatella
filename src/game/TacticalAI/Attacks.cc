@@ -1019,7 +1019,7 @@ static void CalcBestThrow(SOLDIERTYPE* pSoldier, ATTACKTYPE* pBestThrow)
 
 				// mortars are inherently quite inaccurate, don't get proximity bonus
 				// rockets can go right past people too so...
-				if (usInHand != MORTAR && EXPLOSIVE_GUN( usInHand ) )
+				if (usInHand != MORTAR && !EXPLOSIVE_GUN( usInHand ) )
 				{
 					// special 50% to Hit bonus: this reflects that even if a tossed item
 					// misses by a bit, it's still likely to affect the intended target(s)
