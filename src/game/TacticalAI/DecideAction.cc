@@ -21,6 +21,7 @@
 #include "Render_Fun.h"
 #include "Rotting_Corpses.h"
 #include "Scheduling.h"
+#include "SkillCheck.h"
 #include "Soldier_Ani.h"
 #include "Soldier_Functions.h"
 #include "Soldier_Macros.h"
