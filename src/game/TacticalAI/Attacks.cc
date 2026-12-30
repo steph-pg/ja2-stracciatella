@@ -105,6 +105,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 
 	InitAttackType(pBestShot);      // set all structure fields to defaults
 
+	// still set after a burst, and would void the aim bonus
+	INT8 const bOldDoBurst = pSoldier->bDoBurst;
+	pSoldier->bDoBurst = 0;
+
 	// hang a pointer into active soldier's personal opponent list
 	//pbPersOL = &(pSoldier->bOppList[0]);
 
@@ -297,6 +301,8 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			pBestShot->ubAPCost            = ubMinAPcost + ubBestAimTime;
 		}
 	}
+
+	pSoldier->bDoBurst = bOldDoBurst;
 }
 
 
