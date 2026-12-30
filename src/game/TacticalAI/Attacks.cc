@@ -240,6 +240,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot, bool const fSeen
 	INT8 const bOldTargetLevel     = pSoldier->bTargetLevel;
 	INT8 const bOldTargetCubeLevel = pSoldier->bTargetCubeLevel;
 
+	// still set after a burst, and would void the aim bonus
+	INT8 const bOldDoBurst = pSoldier->bDoBurst;
+	pSoldier->bDoBurst = 0;
+
 	// hang a pointer into active soldier's personal opponent list
 	//pbPersOL = &(pSoldier->bOppList[0]);
 
@@ -458,6 +462,8 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot, bool const fSeen
 		BestSuppression.bWeaponIn = pBestShot->bWeaponIn;
 		*pBestShot = BestSuppression;
 	}
+
+	pSoldier->bDoBurst = bOldDoBurst;
 }
 
 
@@ -1936,6 +1942,13 @@ void CheckIfTossPossible(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 }
 
 
+static bool IsSpreadTarget(SOLDIERTYPE const* const pSoldier, SOLDIERTYPE const* const pTarget)
+{
+	return pTarget && pSoldier->bOppList[pTarget->ubID] == SEEN_CURRENTLY &&
+		!CONSIDERED_NEUTRAL(pSoldier, pTarget) && pSoldier->bSide != pTarget->bSide;
+}
+
+
 static INT8 CountAdjacentSpreadTargets(SOLDIERTYPE* pSoldier, INT16 sFirstTarget, INT8 bTargetLevel)
 {
 	// return the number of people next to this guy for burst-spread purposes
@@ -2052,14 +2065,10 @@ static INT8 CountAdjacentSpreadTargets(SOLDIERTYPE* pSoldier, INT16 sFirstTarget
 		}
 		sTarget = sFirstTarget + DirIncrementer[bCheckDir];
 		SOLDIERTYPE* const pTarget = WhoIsThere2(sTarget, bTargetLevel);
-		if (pTarget)
+		if (IsSpreadTarget(pSoldier, pTarget))
 		{
-			// check to see if guy is visible
-			if (pSoldier->bOppList[ pTarget->ubID ] == SEEN_CURRENTLY)
-			{
-				pTargets[bTargetIndex] = pTarget;
-				bTargets++;
-			}
+			pTargets[bTargetIndex] = pTarget;
+			bTargets++;
 		}
 	}
 	return( bTargets - 1 );
@@ -2181,7 +2190,7 @@ INT16 CalcSpreadBurst( SOLDIERTYPE * pSoldier, INT16 sFirstTarget, INT8 bTargetL
 		}
 		sTarget = sFirstTarget + DirIncrementer[bCheckDir];
 		SOLDIERTYPE* const pTarget = WhoIsThere2(sTarget, bTargetLevel);
-		if (pTarget && pSoldier->bOppList[ pTarget->ubID ] == SEEN_CURRENTLY)
+		if (IsSpreadTarget(pSoldier, pTarget))
 		{
 			bOtherAdjacents = CountAdjacentSpreadTargets( pSoldier, sTarget, bTargetLevel );
 			if (bOtherAdjacents > bAdjacents)
