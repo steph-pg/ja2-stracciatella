@@ -19,6 +19,9 @@
 #include "OppList.h"
 #include "Lighting.h"
 #include "Soldier_Macros.h"
+#include "ContentManager.h"
+#include "GameInstance.h"
+#include "GamePolicy.h"
 
 #ifdef _DEBUG
 #include "Font.h"
@@ -467,7 +470,8 @@ void RevealRoofsAndItems(SOLDIERTYPE* const pSoldier, const BOOLEAN fShowLocator
 				else   // it changed
 				{
 					// Skip others if we have gone through a door but are too far away....
-					if ( fGoneThroughDoor )
+					// With diagonal opening the opener may not see inside, so let distant mercs do it
+					if ( fGoneThroughDoor && !gamepolicy(diagonally_interactable_doors) )
 					{
 						if (markercnt > 5 )   // Are we near the door?
 						{
