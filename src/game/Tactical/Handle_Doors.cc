@@ -214,6 +214,12 @@ void InteractWithOpenableStruct(SOLDIERTYPE& s, STRUCTURE& structure, UINT8 cons
 		}
 	}
 
+	// Only the UI sets this up beforehand, don't reuse an old lockpick, unlock etc.
+	if (s.ubDoorHandleCode < HANDLE_DOOR_OPEN || s.ubDoorHandleCode > HANDLE_DOOR_OPEN_DIAG_LONG)
+	{
+		s.ubDoorHandleCode = HANDLE_DOOR_OPEN;
+	}
+
 	if (!s.bCollapsed)
 	{
 		EVENT_SetSoldierDesiredDirectionForward(&s, direction);
