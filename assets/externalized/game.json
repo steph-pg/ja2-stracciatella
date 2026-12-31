@@ -638,7 +638,8 @@
 
   //  Milliseconds a merc waits before trying again after failing to kick in, crowbar or pick a lock.
   //  They keep trying until it opens, they realize they can't do it, find a trap, lose a usable tool or run
-  //  out of breath. Moving or turning the merc or clicking the lock again stops them. Never repeats in combat.
+  //  out of breath. Moving or turning the merc or clicking the lock again stops them. Never repeats in combat or
+  //  with enemies in the sector.
   //  Set to 0 to try only once.
   //  vanilla setting: 0
   "door_retry_delay": 0

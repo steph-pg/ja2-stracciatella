@@ -185,7 +185,7 @@ void StopDoorRetry(SOLDIERTYPE& s)
 static void SetUpDoorRetry(SOLDIERTYPE& s, DOOR const& d, STRUCTURE const& structure)
 {
 	if (gamepolicy(door_retry_delay) == 0) return;
-	if (gTacticalStatus.uiFlags & INCOMBAT) return;
+	if (gTacticalStatus.uiFlags & INCOMBAT || NumCapableEnemyInSector() > 0) return;
 	if (!d.fLocked || d.ubLockID == LOCK_UNOPENABLE) return;
 
 	switch (s.ubDoorHandleCode)
@@ -211,7 +211,7 @@ static bool CanRetryDoor(SOLDIERTYPE const& s)
 {
 	auto const& retry = s.doorRetry;
 
-	if (gTacticalStatus.uiFlags & INCOMBAT) return false;
+	if (gTacticalStatus.uiFlags & INCOMBAT || NumCapableEnemyInSector() > 0) return false;
 	if (s.bLife < OKLIFE || s.bCollapsed || s.bBreath < OKBREATH) return false;
 
 	// Told to do something else?
