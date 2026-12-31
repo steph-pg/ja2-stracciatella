@@ -171,6 +171,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	alcohol_crash_morale_loss = gp.getOptionalUInt("alcohol_crash_morale_loss", 10);
 
 	night_goggles_need_batteries = gp.getOptionalBool("night_goggles_need_batteries", false);
+
+	skip_mine_locator = gp.getOptionalBool("skip_mine_locator");
 }
 
 /** Check if a hotkey is enabled. */

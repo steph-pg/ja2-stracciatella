@@ -199,6 +199,8 @@ public:
 
 	bool night_goggles_need_batteries; // true: night vision goggles only work while batteries are attached to them, and every engagement fought in the dark drains those. false: vanilla, they always work
 
+	bool skip_mine_locator; // ask about the blue flag without flashing the spotted mine first
+
 	////////////////////////////////////////////////////////////
 	//
 	////////////////////////////////////////////////////////////

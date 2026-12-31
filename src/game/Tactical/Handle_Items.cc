@@ -3150,12 +3150,19 @@ BOOLEAN NearbyGroundSeemsWrong(SOLDIERTYPE* const s, const INT16 sGridNo, const 
 
 
 static void MineSpottedLocatorCallback(void);
+static void AskToPlaceBlueFlag();
 
 
 void MineSpottedDialogueCallBack( void )
 {
 	// ATE: REALLY IMPORTANT - ALL CALLBACK ITEMS SHOULD UNLOCK
 	gTacticalStatus.fLockItemLocators = FALSE;
+
+	if (gamepolicy(skip_mine_locator))
+	{
+		AskToPlaceBlueFlag();
+		return;
+	}
 
 	ITEM_POOL* pItemPool = GetItemPool(gsBoobyTrapGridNo, gbBoobyTrapLevel);
 
@@ -3172,7 +3179,12 @@ static void MineSpottedMessageBoxCallBack(MessageBoxReturnValue);
 static void MineSpottedLocatorCallback(void)
 {
 	guiPendingOverrideEvent = LU_ENDUILOCK;
+	AskToPlaceBlueFlag();
+}
 
+
+static void AskToPlaceBlueFlag()
+{
 	// now ask the player if he wants to place a blue flag.
 	DoMessageBox(MSG_BOX_BASIC_STYLE, TacticalStr[PLACE_BLUE_FLAG_PROMPT], GAME_SCREEN, MSG_BOX_FLAG_YESNO, MineSpottedMessageBoxCallBack, NULL);
 }

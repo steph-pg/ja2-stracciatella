@@ -1139,6 +1139,13 @@ properties:
       spares.
 
       Vanilla setting: `false`
+  skip_mine_locator:
+    type: boolean
+    title: Skip the spotted mine locator
+    description: |
+      Skip the flashing locator on a mine a merc has just spotted and ask about the blue flag right away.
+
+      Vanilla setting: `false`
   suppression_fire_reaction_threshold:
     $ref: types/uint16.schema.yaml
     title: Suppression fire reaction threshold
