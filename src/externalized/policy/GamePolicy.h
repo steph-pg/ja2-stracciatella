@@ -203,6 +203,8 @@ public:
 
 	bool notify_red_alert; // show a message box when an enemy radios the first red alert in the sector
 
+	uint16_t door_retry_delay; // ms between repeated attempts to kick in, crowbar or pick a lock; 0 = single attempt, as vanilla
+
 	////////////////////////////////////////////////////////////
 	//
 	////////////////////////////////////////////////////////////

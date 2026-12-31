@@ -12,6 +12,7 @@
 #include "Interactive_Tiles.h"
 #include "Interface.h"
 #include "Isometric_Utils.h"
+#include "Items.h"
 #include "Keys.h"
 #include "LightEffects.h"
 #include "Map_Screen_Interface_Map.h"
@@ -175,6 +176,92 @@ void InteractWithClosedDoor(SOLDIERTYPE* const pSoldier, HandleDoor const ubHand
 }
 
 
+void StopDoorRetry(SOLDIERTYPE& s)
+{
+	s.doorRetry.ubHandleCode = HANDLE_DOOR_DENIED;
+}
+
+
+static void SetUpDoorRetry(SOLDIERTYPE& s, DOOR const& d, STRUCTURE const& structure)
+{
+	if (gamepolicy(door_retry_delay) == 0) return;
+	if (gTacticalStatus.uiFlags & INCOMBAT) return;
+	if (!d.fLocked || d.ubLockID == LOCK_UNOPENABLE) return;
+
+	switch (s.ubDoorHandleCode)
+	{
+		case HANDLE_DOOR_FORCE:
+		case HANDLE_DOOR_CROWBAR:
+		case HANDLE_DOOR_LOCKPICK:
+			break;
+		default:
+			return;
+	}
+
+	s.doorRetry.ubHandleCode   = s.ubDoorHandleCode;
+	s.doorRetry.bDirection     = s.bDesiredDirection;
+	s.doorRetry.sSoldierGridNo = s.sGridNo;
+	s.doorRetry.sStructGridNo  = d.sGridNo;
+	s.doorRetry.usStructureID  = structure.usStructureID;
+	s.doorRetry.uiIdleSince    = GetJA2Clock();
+}
+
+
+static bool CanRetryDoor(SOLDIERTYPE const& s)
+{
+	auto const& retry = s.doorRetry;
+
+	if (gTacticalStatus.uiFlags & INCOMBAT) return false;
+	if (s.bLife < OKLIFE || s.bCollapsed || s.bBreath < OKBREATH) return false;
+
+	// Told to do something else?
+	if (s.sGridNo != retry.sSoldierGridNo) return false;
+	if (s.bDesiredDirection != retry.bDirection) return false;
+	if (gAnimControl[s.usAnimState].uiFlags & ANIM_MOVING) return false;
+
+	DOOR const* const d = FindDoorInfoAtGridNo(retry.sStructGridNo);
+	if (!d || !d->fLocked) return false;
+
+	switch (retry.ubHandleCode)
+	{
+		case HANDLE_DOOR_CROWBAR:  return FindUsableObj(&s, CROWBAR) != NO_SLOT;
+		case HANDLE_DOOR_LOCKPICK: return FindObj(&s, LOCKSMITHKIT) != NO_SLOT;
+		default:                   return true;
+	}
+}
+
+
+void HandleDoorRetry(SOLDIERTYPE& s)
+{
+	auto& retry = s.doorRetry;
+	if (retry.ubHandleCode == HANDLE_DOOR_DENIED) return;
+
+	if (!CanRetryDoor(s))
+	{
+		StopDoorRetry(s);
+		return;
+	}
+
+	// Let the last attempt and any talking finish first
+	bool const idle = s.usAnimState == STANDING || s.usAnimState == CROUCHING;
+	if (!idle || !DialogueQueueIsEmptyAndNobodyIsTalking())
+	{
+		retry.uiIdleSince = GetJA2Clock();
+		return;
+	}
+	if (GetJA2Clock() - retry.uiIdleSince < gamepolicy(door_retry_delay)) return;
+
+	HandleDoor const code = static_cast<HandleDoor>(retry.ubHandleCode);
+	StopDoorRetry(s); // set up again if this attempt fails too
+
+	STRUCTURE const* const structure = FindStructureByID(retry.sStructGridNo, retry.usStructureID);
+	if (!structure || structure->fFlags & STRUCTURE_OPEN) return;
+
+	StartInteractiveObject(retry.sStructGridNo, *structure, s, retry.bDirection);
+	InteractWithClosedDoor(&s, code);
+}
+
+
 static bool DoTrapCheckOnStartingMenu(SOLDIERTYPE& s, DOOR& d)
 {
 	if (!d.fLocked)
@@ -201,6 +288,8 @@ void InteractWithOpenableStruct(SOLDIERTYPE& s, STRUCTURE& structure, UINT8 cons
 	STRUCTURE& base    = *FindBaseStructure(&structure);
 	bool const is_door = structure.fFlags & STRUCTURE_ANYDOOR;
 	bool const is_switch = structure.fFlags & STRUCTURE_SWITCH;
+
+	StopDoorRetry(s);
 
 	if (is_door)
 	{
@@ -316,6 +405,7 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT16 sGridNo, STRUCTURE *p
 	DOOR    *pDoor;
 	BOOLEAN fDoAction = TRUE;
 	BOOLEAN fDoor     = FALSE;
+	bool    fTrapped  = false;
 
 	// Are we a door?
 	if (pStructure->fFlags & STRUCTURE_ANYDOOR)
@@ -359,6 +449,8 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT16 sGridNo, STRUCTURE *p
 					// Do we have a trap? NB if door is unlocked disable all traps
 					if (pDoor->fLocked && pDoor->ubTrapID != NO_TRAP)
 					{
+						fTrapped = true;
+
 						// Set costs for these
 						// Set AP costs to that of opening a door
 						sAPCost = doorAPs[pSoldier->ubDoorHandleCode];
@@ -426,6 +518,9 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT16 sGridNo, STRUCTURE *p
 
 			if ( fDoAction )
 			{
+				// Before the attempt, as that calls it off if it turns out to be hopeless
+				if (pDoor && !fTrapped) SetUpDoorRetry(*pSoldier, *pDoor, *pStructure);
+
 				// OK, switch based on how we are going to open door....
 				switch (pSoldier->ubDoorHandleCode)
 				{

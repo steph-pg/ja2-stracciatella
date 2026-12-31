@@ -175,6 +175,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	skip_mine_locator = gp.getOptionalBool("skip_mine_locator");
 
 	notify_red_alert = gp.getOptionalBool("notify_red_alert");
+
+	door_retry_delay = gp.getOptionalUInt("door_retry_delay", 0);
 }
 
 /** Check if a hotkey is enabled. */

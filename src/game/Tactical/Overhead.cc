@@ -618,6 +618,8 @@ void ExecuteOverhead(void)
 			{
 				HandlePanelFaceAnimations(pSoldier);
 
+				HandleDoorRetry(*pSoldier);
+
 				// Handle damage counters
 				if (pSoldier->fDisplayDamage)
 				{

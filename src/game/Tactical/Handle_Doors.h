@@ -26,6 +26,10 @@ void InteractWithOpenableStruct(SOLDIERTYPE&, STRUCTURE&, UINT8 direction);
 
 void InteractWithClosedDoor(SOLDIERTYPE*, HandleDoor);
 
+// Repeat a failed attempt at a lock once the door_retry_delay is over
+void HandleDoorRetry(SOLDIERTYPE&);
+void StopDoorRetry(SOLDIERTYPE&);
+
 void SetDoorString( INT16 sGridNo );
 
 void HandleDoorChangeFromGridNo( SOLDIERTYPE *pSoldier, INT16 sGridNo, BOOLEAN fNoAnimations );

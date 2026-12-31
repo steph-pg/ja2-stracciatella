@@ -12,6 +12,7 @@
 #include "Game_Clock.h"
 #include "ContentManager.h"
 #include "GameInstance.h"
+#include "Handle_Doors.h"
 #include "policy/GamePolicy.h"
 
 
@@ -393,6 +394,7 @@ INT32 SkillCheck( SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod )
 					{
 						// say "I can't do this" quote
 						TacticalCharacterDialogue( pSoldier, QUOTE_DEFINITE_CANT_DO );
+						StopDoorRetry(*pSoldier);
 						return( iMadeItBy );
 					}
 				}
