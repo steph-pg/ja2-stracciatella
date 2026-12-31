@@ -177,6 +177,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	notify_red_alert = gp.getOptionalBool("notify_red_alert");
 
 	door_retry_delay = gp.getOptionalUInt("door_retry_delay", 0);
+
+	sam_launchers_destructible = gp.getOptionalBool("sam_launchers_destructible");
 }
 
 /** Check if a hotkey is enabled. */

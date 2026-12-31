@@ -642,5 +642,11 @@
   //  with enemies in the sector.
   //  Set to 0 to try only once.
   //  vanilla setting: 0
-  "door_retry_delay": 0
+  "door_retry_delay": 0,
+
+  //  Destroying every missile launcher of a SAM site puts it out of action, just like damaging its computer.
+  //  Enemy reinforcements that repair the computer replace the launchers as well.
+  //  The launchers are listed in strategic-map-sam-sites.json.
+  //  vanilla setting: false
+  "sam_launchers_destructible": false
 }

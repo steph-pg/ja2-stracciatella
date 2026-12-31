@@ -7,19 +7,29 @@
 #include "SaveLoadMap.h"
 #include "StrategicMap.h"
 #include "TileDat.h"
+#include "Structure.h"
 #include "TileDef.h"
 #include "WorldMan.h"
+#include "policy/GamePolicy.h"
+#include <algorithm>
 #include <string_theory/format>
 
 
 Observable<> OnAirspaceControlUpdated = {};
 
 static void UpdateAndDamageSAMIfFound(INT16 sSectorX, INT16 sSectorY, INT16 sSectorZ, INT16 sGridNo, void*, UINT8 ubDamage, BOOLEAN fIsDestroyed);
+static void DisableSAMIfLastLauncherHit(INT16 x, INT16 y, INT8 z, INT16 gridno, STRUCTURE*, UINT8 damage, BOOLEAN is_destroyed);
 
 void InitSAMSitesEngine()
 {
 	// handle SAM site damages
 	OnStructureDamaged.addListener("default:sam", UpdateAndDamageSAMIfFound);
+	OnStructureDamaged.addListener("default:sam_launchers", DisableSAMIfLastLauncherHit);
+}
+
+static UINT16 GetIntactLauncherIndex(SamSiteModel const& site)
+{
+	return GetTileIndexFromTypeSubIndex(site.launcherGraphic.tileType, site.launcherGraphic.subIndex);
 }
 
 void InitializeSAMSites()
@@ -32,6 +42,35 @@ void InitializeSAMSites()
 	}
 
 	UpdateAirspaceControl();
+}
+
+static void ReplaceDestroyedLaunchers(SamSiteModel const& site, SGPSector const& sector)
+{
+	if (!gamepolicy(sam_launchers_destructible) || site.launcherGridNos.empty()) return;
+
+	UINT16 const intact    = GetIntactLauncherIndex(site);
+	UINT16 const destroyed = intact + 1;
+	for (GridNo const gridno : site.launcherGridNos)
+	{
+		if (sector != gWorldSector)
+		{ // Applied when the map gets loaded, does nothing for launchers still intact
+			RemoveStructFromUnLoadedMapTempFile(gridno, destroyed, sector);
+			AddStructToUnLoadedMapTempFile(gridno, intact, sector);
+			continue;
+		}
+
+		if (IndexExistsInStructLayer(gridno, intact)) continue;
+		ApplyMapChangesToMapTempFile app;
+		RemoveStruct(gridno, destroyed);
+		try
+		{
+			AddStructToHead(gridno, intact);
+		}
+		catch (FailedToAddNode const&)
+		{
+			SLOGW("No room to replace the SAM launcher at {}", gridno);
+		}
+	}
 }
 
 void UpdateSAMDoneRepair(const SGPSector& sec)
@@ -52,15 +91,20 @@ void UpdateSAMDoneRepair(const SGPSector& sec)
 	GridNo const gridno = samSite->gridNos[0];
 	if (sec == gWorldSector)
 	{ // Sector loaded, update graphic
-		ApplyMapChangesToMapTempFile app;
-		RemoveStruct(gridno, damaged_graphic);
-		AddStructToHead(gridno, good_graphic);
+		if (!IndexExistsInStructLayer(gridno, good_graphic))
+		{
+			ApplyMapChangesToMapTempFile app;
+			RemoveStruct(gridno, damaged_graphic);
+			AddStructToHead(gridno, good_graphic);
+		}
 	}
 	else
 	{ // We add temp changes to map not loaded
 		RemoveStructFromUnLoadedMapTempFile(gridno, damaged_graphic, sec);
 		AddStructToUnLoadedMapTempFile(gridno, good_graphic, sec);
 	}
+
+	ReplaceDestroyedLaunchers(*samSite, sec);
 
 	// SAM site may have been put back into working order
 	UpdateAirspaceControl();
@@ -176,4 +220,31 @@ static void UpdateAndDamageSAMIfFound(INT16 sSectorX, INT16 sSectorY, INT16 sSec
 	UpdateAirspaceControl();
 
 	// ATE: GRAPHICS UPDATE WILL GET DONE VIA NORMAL EXPLOSION CODE.....
+}
+
+// Destroying the last intact launcher disables the SAM site
+static void DisableSAMIfLastLauncherHit(INT16 const x, INT16 const y, INT8 const z, INT16, STRUCTURE* const structure, UINT8, BOOLEAN)
+{
+	if (!gamepolicy(sam_launchers_destructible) || z != 0) return;
+
+	SGPSector const sector(x, y, z);
+	auto const* const site = GCM->findSamSiteBySector(sector.AsByte());
+	if (!site) return;
+
+	// Any damage turns an intact launcher into a destroyed one, but only after this call
+	STRUCTURE* const base = FindBaseStructure(structure);
+	if (!base) return;
+	UINT16 const intact = GetIntactLauncherIndex(*site);
+	auto const& launchers = site->launcherGridNos;
+	if (std::find(launchers.begin(), launchers.end(), base->sGridNo) == launchers.end()) return;
+	if (FindLevelNodeBasedOnStructure(base)->usIndex != intact) return;
+
+	for (GridNo const gridno : launchers)
+	{
+		if (gridno != base->sGridNo && IndexExistsInStructLayer(gridno, intact)) return;
+	}
+
+	SLOGD("All launchers of the SAM site in sector {} are destroyed", sector);
+	StrategicMap[sector.AsStrategicIndex()].bSAMCondition = 0;
+	UpdateAirspaceControl();
 }

@@ -1163,6 +1163,14 @@ properties:
       Set to 0 to try only once.
 
       Vanilla setting: `0`
+  sam_launchers_destructible:
+    type: boolean
+    title: SAM launchers can be destroyed
+    description: |
+      Destroying every missile launcher of a SAM site puts it out of action, just like damaging its computer. Enemy
+      reinforcements that repair the computer replace the launchers as well.
+
+      Vanilla setting: `false`
   suppression_fire_reaction_threshold:
     $ref: types/uint16.schema.yaml
     title: Suppression fire reaction threshold

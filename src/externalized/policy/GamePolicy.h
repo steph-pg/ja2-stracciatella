@@ -205,6 +205,8 @@ public:
 
 	uint16_t door_retry_delay; // ms between repeated attempts to kick in, crowbar or pick a lock; 0 = single attempt, as vanilla
 
+	bool sam_launchers_destructible; // destroying all launchers of a SAM site disables it, like damaging its computer
+
 	////////////////////////////////////////////////////////////
 	//
 	////////////////////////////////////////////////////////////
