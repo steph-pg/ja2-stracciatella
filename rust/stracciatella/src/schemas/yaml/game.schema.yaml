@@ -1146,6 +1146,13 @@ properties:
       Skip the flashing locator on a mine a merc has just spotted and ask about the blue flag right away.
 
       Vanilla setting: `false`
+  notify_red_alert:
+    type: boolean
+    title: Notify about the enemy red alert
+    description: |
+      Show a message box when an enemy radios the first red alert in the sector, seen or not.
+
+      Vanilla setting: `false`
   suppression_fire_reaction_threshold:
     $ref: types/uint16.schema.yaml
     title: Suppression fire reaction threshold

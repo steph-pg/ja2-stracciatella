@@ -173,6 +173,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	night_goggles_need_batteries = gp.getOptionalBool("night_goggles_need_batteries", false);
 
 	skip_mine_locator = gp.getOptionalBool("skip_mine_locator");
+
+	notify_red_alert = gp.getOptionalBool("notify_red_alert");
 }
 
 /** Check if a hotkey is enabled. */

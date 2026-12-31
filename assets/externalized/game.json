@@ -630,5 +630,9 @@
 
   //  Skip the flashing locator on a mine a merc has just spotted and ask about the blue flag right away.
   //  vanilla setting: false
-  "skip_mine_locator": false
+  "skip_mine_locator": false,
+
+  //  Show a message box when an enemy radios the first red alert in the sector, seen or not.
+  //  vanilla setting: false
+  "notify_red_alert": false
 }

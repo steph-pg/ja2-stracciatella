@@ -201,6 +201,8 @@ public:
 
 	bool skip_mine_locator; // ask about the blue flag without flashing the spotted mine first
 
+	bool notify_red_alert; // show a message box when an enemy radios the first red alert in the sector
+
 	////////////////////////////////////////////////////////////
 	//
 	////////////////////////////////////////////////////////////
