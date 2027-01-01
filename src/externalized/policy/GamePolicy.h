@@ -177,6 +177,7 @@ public:
 	uint8_t blast_penetration; // % of blast damage passing an unarmoured wall, closed door or roof (0 = vanilla)
 
 	bool enable_stat_healing;		// Enable ability to heal stats with doctoring
+	int8_t merc_repair_cap;			// Highest status mercs can repair items to (0 - 100)
 
 	bool health_and_morale_affect_assignments; // true: injured mercs work slower on assignments and morale speeds them up or slows them down. false: vanilla, only fatigue matters
 	uint16_t training_speed_modifier;     // % modifier to the training points a merc earns from practice and from being taught by a teammate (100 = vanilla, 200 = twice as fast)

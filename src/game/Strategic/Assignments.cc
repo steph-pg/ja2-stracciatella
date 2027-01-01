@@ -1847,6 +1847,7 @@ static void DoActualRepair(SOLDIERTYPE* pSoldier, UINT16 usItem, INT8* pbStatus,
 {
 	INT16		sRepairCostAdj;
 	UINT16	usDamagePts, usPtsFixed;
+	INT8 const bRepairCap = gamepolicy(merc_repair_cap);
 
 	// get item's repair ease, for each + point is 10% easier, each - point is 10% harder to repair
 	sRepairCostAdj = 100 - ( 10 * GCM->getItem(usItem)->getRepairEase() );
@@ -1864,7 +1865,7 @@ static void DoActualRepair(SOLDIERTYPE* pSoldier, UINT16 usItem, INT8* pbStatus,
 	}
 
 	// how many points of damage is the item down by?
-	usDamagePts = 100 - *pbStatus;
+	usDamagePts = bRepairCap - *pbStatus;
 
 	// adjust that by the repair cost adjustment percentage
 	usDamagePts = (usDamagePts * sRepairCostAdj) / 100;
@@ -1872,8 +1873,8 @@ static void DoActualRepair(SOLDIERTYPE* pSoldier, UINT16 usItem, INT8* pbStatus,
 	// do we have enough pts to fully repair the item?
 	if ( *pubRepairPtsLeft >= usDamagePts )
 	{
-		// fix it to 100%
-		*pbStatus = 100;
+		// fix it as far as possible
+		*pbStatus = bRepairCap;
 		*pubRepairPtsLeft -= usDamagePts;
 	}
 	else	// not enough, partial fix only, if any at all
@@ -1887,10 +1888,10 @@ static void DoActualRepair(SOLDIERTYPE* pSoldier, UINT16 usItem, INT8* pbStatus,
 		{
 			*pbStatus += usPtsFixed;
 
-			// make sure we don't somehow end up over 100
-			if ( *pbStatus > 100 )
+			// make sure we don't somehow end up over the cap
+			if ( *pbStatus > bRepairCap )
 			{
-				*pbStatus = 100;
+				*pbStatus = bRepairCap;
 			}
 		}
 
@@ -1904,7 +1905,7 @@ static bool DoRepair(SOLDIERTYPE* const repairer, SOLDIERTYPE const* const owner
 	// if it's repairable and NEEDS repairing
 	if (!IsItemRepairable(item, status)) return false;
 	DoActualRepair(repairer, item, &status, repair_pts_left);
-	if (status == 100)
+	if (status == gamepolicy(merc_repair_cap))
 	{ // report it as fixed
 		if (repairer == owner)
 		{
@@ -2096,7 +2097,7 @@ static void HandleRepairBySoldier(SOLDIERTYPE& s)
 // can item be repaired?
 static bool IsItemRepairable(UINT16 const item_id, INT8 const status)
 {
-	return status < 100 && GCM->getItem(item_id)->getFlags() & ITEM_REPAIRABLE;
+	return status < gamepolicy(merc_repair_cap) && GCM->getItem(item_id)->getFlags() & ITEM_REPAIRABLE;
 }
 
 

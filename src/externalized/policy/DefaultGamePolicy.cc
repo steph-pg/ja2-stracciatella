@@ -148,6 +148,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	blast_penetration = gp.getOptionalUInt("blast_penetration", 0);
 
 	enable_stat_healing = gp.getOptionalBool("enable_stat_healing", false);
+	merc_repair_cap = std::clamp(gp.getOptionalInt("merc_repair_cap", 100), 0, 100);
 
 	health_and_morale_affect_assignments = gp.getOptionalBool("health_and_morale_affect_assignments", false);
 	training_speed_modifier = gp.getOptionalUInt("training_speed_modifier", 100);

@@ -516,6 +516,10 @@
 
   "enable_stat_healing": false,
 
+  //  Highest status in % that mercs can repair items to. Repair shops still repair to 100%.
+  //  vanilla setting: 100
+  "merc_repair_cap": 100,
+
   //  Do health and morale affect how much a merc gets done on an assignment
   //  (doctoring, repairing, training and militia training)?
   //    true  - an injured merc loses the share of health they are missing,
