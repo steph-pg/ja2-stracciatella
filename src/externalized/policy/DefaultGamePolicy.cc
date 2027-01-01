@@ -180,6 +180,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	door_retry_delay = gp.getOptionalUInt("door_retry_delay", 0);
 
 	sam_launchers_destructible = gp.getOptionalBool("sam_launchers_destructible");
+
+	show_suppression_ap_loss = gp.getOptionalBool("show_suppression_ap_loss", false);
 }
 
 /** Check if a hotkey is enabled. */

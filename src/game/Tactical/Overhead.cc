@@ -652,7 +652,7 @@ void ExecuteOverhead(void)
 					{
 						pSoldier->bDisplayAPLossCount = 0;
 						pSoldier->sAPLoss             = 0;
-						pSoldier->fDisplayAPLoss      = FALSE;
+						pSoldier->fDisplayAPLoss      = false;
 					}
 				}
 
@@ -5344,8 +5344,6 @@ static void HandleSuppressionFire(const SOLDIERTYPE* const targeted_merc, SOLDIE
 	{
 		if (IS_MERC_BODY_TYPE(pSoldier) && pSoldier->bLife >= OKLIFE && pSoldier->ubSuppressionPoints > 0)
 		{
-			const INT8 bAPsBeforeSuppression = pSoldier->bActionPoints;
-
 			bTolerance = CalcSuppressionTolerance( pSoldier );
 
 			// multiply by 2, add 1 and divide by 2 to round off to nearest whole number
@@ -5457,13 +5455,10 @@ static void HandleSuppressionFire(const SOLDIERTYPE* const targeted_merc, SOLDIE
 			pSoldier->bActionPoints -= ubPointsLost;
 			pSoldier->ubAPsLostToSuppression = ubTotalPointsLost;
 
-			// Float the APs actually lost above them. The stance-change branch above can
-			// hand points back, so use the net change rather than ubPointsLost.
-			const INT8 bAPsLostNow = bAPsBeforeSuppression - pSoldier->bActionPoints;
-			if (bAPsLostNow > 0 && pSoldier->bInSector && pSoldier->bVisible != -1)
+			if (gamepolicy(show_suppression_ap_loss) && pSoldier->bInSector && pSoldier->bVisible != -1)
 			{
-				pSoldier->sAPLoss += bAPsLostNow;
-				pSoldier->fDisplayAPLoss      = TRUE;
+				pSoldier->sAPLoss += ubPointsLost;
+				pSoldier->fDisplayAPLoss      = true;
 				pSoldier->bDisplayAPLossCount = 0;
 
 				if (pSoldier->ubBodyType == QUEENMONSTER)

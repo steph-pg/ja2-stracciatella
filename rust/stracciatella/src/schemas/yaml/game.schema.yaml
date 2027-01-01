@@ -1199,6 +1199,13 @@ properties:
       The morale boost while drunk is unaffected.
 
       Vanilla setting: `10`
+  show_suppression_ap_loss:
+    type: boolean
+    title: Show AP loss from suppression
+    description: |
+      Show the APs lost to suppression fire above the soldier, the way damage is shown.
+
+      Vanilla setting: `false`
 required:
   - extra_hotkeys
   - can_enter_turnbased

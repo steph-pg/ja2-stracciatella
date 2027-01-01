@@ -365,10 +365,8 @@ static void EndViewportOverlays(void);
 static void StartViewportOverlays(void);
 
 
-// Print a drifting number over a merc's head. sDriftX/sDriftY carry the drift the
-// timer applies, sBaseX is the horizontal offset that keeps different kinds of
-// numbers apart.
-static void PrintFloatingNumberAboveGuy(const SOLDIERTYPE& s, const INT16 sDriftX, const INT16 sDriftY, const INT16 sBaseX, const UINT8 ubColour, const ST::string& text)
+// Print a drifting number over a merc's head
+static void PrintFloatingNumberAboveGuy(const SOLDIERTYPE& s, const INT16 sDriftX, const INT16 sDriftY, const INT16 sBaseX, const UINT8 ubColour, const int number)
 {
 	INT16 sMercScreenX;
 	INT16 sMercScreenY;
@@ -393,7 +391,7 @@ static void PrintFloatingNumberAboveGuy(const SOLDIERTYPE& s, const INT16 sDrift
 	}
 
 	SetFontAttributes(TINYFONT1, ubColour);
-	GDirtyPrint(x, y, text);
+	GDirtyPrint(x, y, ST::format("{}", number));
 }
 
 
@@ -446,17 +444,15 @@ void RenderTopmostTacticalInterface()
 
 		if (s.fDisplayDamage)
 		{
-			// health lost, drifting up and to the right
 			PrintFloatingNumberAboveGuy(s, s.sDamageX, s.sDamageY, 2 * 30 / 3,
-							FONT_MCOLOR_WHITE, ST::format("-{}", s.sDamage));
+							FONT_MCOLOR_WHITE, -s.sDamage);
 		}
 
 		if (s.fDisplayAPLoss)
 		{
-			// APs lost to suppression, drifting up and to the left so it does not
-			// collide with the damage number
+			// drifts left to stay clear of the damage number
 			PrintFloatingNumberAboveGuy(s, s.sAPLossX, s.sAPLossY, -30 / 3,
-							FONT_MCOLOR_LTBLUE, ST::format("-{}", s.sAPLoss));
+							FONT_MCOLOR_LTBLUE, -s.sAPLoss);
 		}
 	}
 

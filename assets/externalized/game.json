@@ -657,5 +657,9 @@
   //  Enemy reinforcements that repair the computer replace the launchers as well.
   //  The launchers are listed in strategic-map-sam-sites.json.
   //  vanilla setting: false
-  "sam_launchers_destructible": false
+  "sam_launchers_destructible": false,
+
+  //  Show the APs lost to suppression fire above the soldier, the way damage is shown.
+  //  vanilla setting: false
+  "show_suppression_ap_loss": true
 }
