@@ -347,9 +347,9 @@ INT8 CalcActionPoints(const SOLDIERTYPE* const pSold)
 				(3 * pSold->bLifeMax);
 	}
 
-	// If tired, reduce action points accordingly (by up to 1/2)
-	if (pSold->bBreath < 100)
-		ubPoints -= (ubPoints * (100 - pSold->bBreath)) / 200;
+	// If winded, reduce action points accordingly (by up to 1/2), relative to max breath
+	if (pSold->bBreath < pSold->bBreathMax)
+		ubPoints -= (ubPoints * (pSold->bBreathMax - pSold->bBreath)) / (2 * pSold->bBreathMax);
 
 	if (gamepolicy(overburden_reduces_ap) && pSold->sWeightCarriedAtTurnStart > 100)
 	{
