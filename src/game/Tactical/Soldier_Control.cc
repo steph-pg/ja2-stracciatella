@@ -5240,7 +5240,7 @@ void ShatterClimbedWindow(SOLDIERTYPE* const s)
 	WindowHit(sWindowGridNo, pStructure->usStructureID, s->bDirection == SOUTH || s->bDirection == EAST, TRUE);
 
 	// Never cut deep enough to knock us out in the middle of the hop
-	INT16 const sDamage = std::min<INT16>(2 + Random(4), s->bLife - OKLIFE);
+	INT16 const sDamage = std::min<INT16>(1, s->bLife - OKLIFE);
 	if (sDamage > 0) SoldierTakeDamage(s, sDamage, 0, TAKE_DAMAGE_OBJECT, NULL);
 }
 
