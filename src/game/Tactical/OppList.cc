@@ -1056,9 +1056,6 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 	}
 	else if (bLightLevel > NORMAL_LIGHTLEVEL_DAY + 5)
 	{
-		// night bonuses never extend sight beyond the daylight range
-		int const iMaxWithBonus = std::max(sDistVisible, int(MaxDistanceVisible()));
-
 		if (IsWearingPoweredNightGear(*pSoldier, NIGHTGOGGLES) || IsWearingPoweredNightGear(*pSoldier, UVGOGGLES) ||
 			pSoldier->ubBodyType == BLOODCAT || AM_A_ROBOT(pSoldier))
 		{
@@ -1089,7 +1086,6 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 
 		// give one step better vision for people with nightops
 		sDistVisible += 1 * NUM_SKILL_TRAITS(pSoldier, NIGHTOPS);
-		sDistVisible = std::min(sDistVisible, iMaxWithBonus);
 	}
 
 
