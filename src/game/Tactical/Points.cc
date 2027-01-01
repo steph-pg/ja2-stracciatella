@@ -490,6 +490,34 @@ BOOLEAN EnoughPoints(const SOLDIERTYPE* pSoldier, INT16 sAPCost, INT16 sBPCost, 
 }
 
 
+bool IsHelpless(const SOLDIERTYPE& s)
+{
+	return s.bCollapsed || s.bLife < OKLIFE;
+}
+
+
+bool EnoughPointsToPassItem(const SOLDIERTYPE& giver, const SOLDIERTYPE& receiver, INT16 const sAPCost)
+{
+	if (IsHelpless(giver)) return EnoughPoints(&receiver, AP_TAKE_ITEM, 0, TRUE);
+
+	return EnoughPoints(&giver, sAPCost, 0, TRUE) &&
+		(receiver.bLife < CONSCIOUSNESS || EnoughPoints(&receiver, sAPCost, 0, TRUE));
+}
+
+
+void DeductPointsToPassItem(SOLDIERTYPE& giver, SOLDIERTYPE& receiver, INT16 const sAPCost)
+{
+	if (IsHelpless(giver))
+	{
+		DeductPoints(&receiver, AP_TAKE_ITEM, 0);
+		return;
+	}
+
+	DeductPoints(&giver, sAPCost, 0);
+	if (receiver.bLife >= CONSCIOUSNESS) DeductPoints(&receiver, sAPCost, 0);
+}
+
+
 static INT16 AdjustBreathPts(SOLDIERTYPE* pSold, INT16 sBPCost);
 
 

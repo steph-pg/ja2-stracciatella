@@ -136,6 +136,7 @@ const int16_t doorAPs[] = {
 
 #define AP_PICKUP_ITEM			3
 #define AP_GIVE_ITEM			1
+#define AP_TAKE_ITEM			6 // take from a helpless team-mate, who pays nothing
 
 #define AP_BURY_MINE			10
 #define AP_DISARM_MINE			10
@@ -293,6 +294,15 @@ BOOLEAN EnoughPoints(const SOLDIERTYPE* pSoldier, INT16 sAPCost, INT16 sBPCost, 
 // Pass fExertion as FALSE when the breath is not spent by the soldier's own effort
 // (falls, wounds, drugs), so that involuntary breath loss does not train the body.
 void DeductPoints( SOLDIERTYPE *pSoldier, INT16 sAPCost, INT16 sBPCost, BOOLEAN fExertion = TRUE );
+
+// Whether the merc is collapsed or unconscious, so items are taken from them
+// instead of being passed by them
+bool IsHelpless(const SOLDIERTYPE& s);
+
+// Passing an item costs both mercs sAPCost. Taking it from a helpless giver
+// costs the receiver AP_TAKE_ITEM instead and the giver nothing.
+bool EnoughPointsToPassItem(const SOLDIERTYPE& giver, const SOLDIERTYPE& receiver, INT16 sAPCost);
+void DeductPointsToPassItem(SOLDIERTYPE& giver, SOLDIERTYPE& receiver, INT16 sAPCost);
 void DeductAttackPoints(SOLDIERTYPE* pSoldier, INT16 sAPCost);
 void UnusedAPsToBreath(SOLDIERTYPE *pSold);
 INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT16 sGridno,INT8 bDir, UINT16 usMovementMode);
