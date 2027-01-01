@@ -827,6 +827,10 @@ zlevel_structures:
 								{
 									sZLevel = OBJECT_Z_LEVEL;
 								}
+								else if (uiAniTileFlags & ANITILE_WALL_DECAL)
+								{
+									sZLevel = STRUCT_Z_LEVEL;
+								}
 								else if (uiLevelNodeFlags & LEVELNODE_USEZ)
 								{
 									if (uiLevelNodeFlags & LEVELNODE_NOZBLITTER)
