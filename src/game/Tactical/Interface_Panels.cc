@@ -1557,7 +1557,7 @@ static BOOLEAN UIHandleItemPlacement(UINT8 ubHandPos, UINT16 usOldItemIndex, UIN
 	{
 		if ( fDeductPoints )
 		{
-			DeductPointsToPassItem(*gpItemPointerSoldier, *gpSMCurrentMerc, 2);
+			DeductPointsToPassItem(*gpItemPointerSoldier, *gpSMCurrentMerc, 3);
 		}
 
 		HandleTacticalEffectsOfEquipmentChange( gpSMCurrentMerc, ubHandPos, usOldItemIndex, usNewItemIndex );
