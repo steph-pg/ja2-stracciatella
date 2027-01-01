@@ -40,6 +40,7 @@
 #include "SkillCheck.h"
 #include "SaveLoadMap.h"
 #include "Smell.h"
+#include "Fire_Effects.h"
 #include "SmokeEffects.h"
 #include "Soldier_Add.h"
 #include "Soldier_Control.h"
@@ -985,6 +986,11 @@ static BOOLEAN ExpAffect(const INT16 sBombGridNo, const INT16 sGridNo, const UIN
 		sWoundAmt = sWoundAmt * leak / 100;
 
 		if (sWoundAmt > 0) {
+			// Check this first, the blast may destroy what is going to burn. Stun
+			// grenades have a tiny blast too, but these don't start fires.
+			bool const starts_fire = bLevel == 0 && blastEffect->damage > 10 &&
+				Random(100) < gamepolicy(explosion_fire_chance) && IsTileFlammable(sGridNo);
+
 			// damage structures
 			if ( uiDist <= std::max(1U, (UINT32) (blastEffect->damage / 30)))
 			{
@@ -1012,6 +1018,8 @@ static BOOLEAN ExpAffect(const INT16 sBombGridNo, const INT16 sGridNo, const UIN
 					ExplosiveDamageGridNo(sNewGridNo, sStructDmgAmt, uiDist, &fRecompileMovementCosts, TRUE, -1, owner, bLevel);
 				}
 			}
+
+			if (starts_fire) StartFire(sGridNo, owner);
 
 			// The damage amount of 10 is used because the stun grenades in vanilla which had a max damage of 2 didn't do damage to items
 			// All other vanilla explosives have damage > 10
@@ -1530,6 +1538,18 @@ void SpreadEffect(const INT16 sGridNo, const UINT8 ubRadius, const UINT16 usItem
 		}
 
 		UpdateLightCoverageOnStructureChange(sGridNo, ubRadius);
+	}
+
+	if (UpdateFireLights())
+	{
+		if (gubElementsOnExplosionQueue)
+		{
+			gfExplosionQueueMayHaveChangedSight = TRUE;
+		}
+		else
+		{
+			AllTeamsLookForAll(FALSE);
+		}
 	}
 
 	// do sight checks if something damaged or smoke stuff involved

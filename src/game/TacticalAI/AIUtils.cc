@@ -1,5 +1,6 @@
 #include "AI.h"
 #include "Animation_Control.h"
+#include "Fire_Effects.h"
 #include "Isometric_Utils.h"
 #include "Weapons.h"
 #include "OppList.h"
@@ -1580,6 +1581,9 @@ bool InWaterOrGas(SOLDIERTYPE const* const s, GridNo const grid_no)
 
 bool InGas(SOLDIERTYPE const* const s, GridNo const grid_no)
 {
+	// Fire is to be avoided just like gas, but a mask doesn't help
+	if (IsTileOnFire(grid_no, s->bLevel)) return true;
+
 	return
 		gpWorldLevelData[grid_no].ubExtFlags[s->bLevel] & (MAPELEMENT_EXT_TEARGAS | MAPELEMENT_EXT_MUSTARDGAS) &&
 		!IsWearingHeadGear(*s, GASMASK);

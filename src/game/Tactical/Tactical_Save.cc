@@ -28,6 +28,7 @@
 #include "Meanwhile.h"
 #include "Enemy_Soldier_Save.h"
 #include "SmokeEffects.h"
+#include "Fire_Effects.h"
 #include "LightEffects.h"
 #include "PathAI.h"
 #include "Strategic.h"
@@ -52,7 +53,8 @@ static const SectorFlags sectorFlagBits[] = { SF_ITEM_TEMP_FILE_EXISTS, SF_ROTTI
 	SF_MAP_MODIFICATIONS_TEMP_FILE_EXISTS, SF_DOOR_TABLE_TEMP_FILES_EXISTS,
 	SF_REVEALED_STATUS_TEMP_FILE_EXISTS, SF_DOOR_STATUS_TEMP_FILE_EXISTS,
 	SF_ENEMY_PRESERVED_TEMP_FILE_EXISTS, SF_CIV_PRESERVED_TEMP_FILE_EXISTS,
-	SF_SMOKE_EFFECTS_TEMP_FILE_EXISTS, SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS };
+	SF_SMOKE_EFFECTS_TEMP_FILE_EXISTS, SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS,
+	SF_FIRE_EFFECTS_TEMP_FILE_EXISTS };
 
 static void AddTempFileToSavedGame(HWFILE const f, UINT32 const flags, SectorFlags const type, const SGPSector& sMap)
 {
@@ -308,6 +310,7 @@ void SaveCurrentSectorsInformationToTempItemFile()
 	NewWayOfSavingEnemyAndCivliansToTempFile(gWorldSector, FALSE, FALSE); // Save the civilian info
 	SaveSmokeEffectsToMapTempFile(gWorldSector);
 	SaveLightEffectsToMapTempFile(gWorldSector);
+	SaveFiresToMapTempFile(gWorldSector);
 
 	// Save certain information from the NPC's soldier structure to the Merc structure
 	SaveNPCInformationToProfileStruct();
@@ -503,6 +506,11 @@ void LoadCurrentSectorsInformationFromTempItemsFile()
 	if (flags & SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS)
 	{
 		LoadLightEffectsFromMapTempFile(gWorldSector);
+	}
+
+	if (flags & SF_FIRE_EFFECTS_TEMP_FILE_EXISTS)
+	{
+		LoadFiresFromMapTempFile(gWorldSector);
 	}
 
 	// Init the world since we have modified the map
@@ -1017,6 +1025,7 @@ ST::string GetMapTempFileName(SectorFlags uiType, const SGPSector& sector)
 		case SF_ENEMY_PRESERVED_TEMP_FILE_EXISTS:   prefix = "e";  break;
 		case SF_SMOKE_EFFECTS_TEMP_FILE_EXISTS:     prefix = "sm"; break;
 		case SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS:  prefix = "l";  break;
+		case SF_FIRE_EFFECTS_TEMP_FILE_EXISTS:      prefix = "f";  break;
 		case SF_CIV_PRESERVED_TEMP_FILE_EXISTS:     prefix = "c";  break;
 
 		default: SLOGA("GetMapTempFileName: invalid Type"); return "";

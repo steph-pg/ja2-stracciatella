@@ -18,6 +18,7 @@
 #include "Event_Pump.h"
 #include "Exit_Grids.h"
 #include "Explosion_Control.h"
+#include "Fire_Effects.h"
 #include "Faces.h"
 #include "Font_Control.h"
 #include "FOV.h"
@@ -1579,11 +1580,18 @@ BOOLEAN HandleGotoNewGridNo(SOLDIERTYPE* pSoldier, BOOLEAN* pfKeepMoving, BOOLEA
 
 		if (pSoldier->ubPathIndex > 0)
 		{
+			if (CanFireHurtSoldier(*pSoldier))
+			{
+				EVENT_StopMerc(pSoldier);
+				fDontContinue = TRUE;
+				BurnSoldier(*pSoldier, NULL);
+			}
+
 			// check for running into gas
 
 			// note: this will have to use the minimum types of structures for tear/creature gas
 			// since there isn't a way to retrieve the smoke effect structure
-			if (gpWorldLevelData[pSoldier->sGridNo].ubExtFlags[pSoldier->bLevel] & ANY_SMOKE_EFFECT && PreRandom(5) == 0)
+			else if (gpWorldLevelData[pSoldier->sGridNo].ubExtFlags[pSoldier->bLevel] & ANY_SMOKE_EFFECT && PreRandom(5) == 0)
 			{
 				INT8 bPosOfMask;
 				if (pSoldier->inv[HEAD1POS].usItem == GASMASK && pSoldier->inv[HEAD1POS].bStatus[0] >= GASMASK_MIN_STATUS)

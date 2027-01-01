@@ -13,6 +13,7 @@
 #include "ContentManager.h"
 #include "English.h"
 #include "Environment.h"
+#include "Fire_Effects.h"
 #include "GameInstance.h"
 #include "GamePolicy.h"
 #include "GameSettings.h"
@@ -1054,6 +1055,12 @@ INT32 FindBestPath(SOLDIERTYPE* s, INT16 sDestination, INT8 ubLevel, INT16 usMov
 						goto NEXTDIR;
 					}
 				}
+			}
+
+			// Go around fires, only the player may send someone right into one
+			if (IsTileOnFire(newLoc, ubLevel) && (!fPathingForPlayer || newLoc != iDestination))
+			{
+				goto NEXTDIR;
 			}
 
 			//how much is admission to the next tile

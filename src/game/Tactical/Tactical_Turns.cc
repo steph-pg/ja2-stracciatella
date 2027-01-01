@@ -7,6 +7,7 @@
 #include "Queen_Command.h"
 #include "Dialogue_Control.h"
 #include "SmokeEffects.h"
+#include "Fire_Effects.h"
 #include "LightEffects.h"
 #include "Soldier_Macros.h"
 #include "StrategicMap.h"
@@ -94,6 +95,7 @@ void HandleTacticalEndTurn()
 	DecayBombTimers();
 	DecaySmokeEffects(now, true);
 	DecayLightEffects(now, true);
+	DecayFires(now, true);
 	DecayBloodAndSmells(now);
 	DecayRottingCorpseAIWarnings();
 

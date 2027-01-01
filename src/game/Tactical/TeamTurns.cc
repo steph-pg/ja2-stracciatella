@@ -25,6 +25,7 @@
 #include "Dialogue_Control.h"
 #include "Soldier_Profile_Type.h"
 #include "SmokeEffects.h"
+#include "Fire_Effects.h"
 #include "LightEffects.h"
 #include "Meanwhile.h"
 #include "SkillCheck.h"
@@ -301,6 +302,7 @@ static void EndTurnEvents(void)
 
 	DecaySmokeEffects(GetWorldTotalSeconds(), true);
 	DecayLightEffects(GetWorldTotalSeconds(), true);
+	DecayFires(GetWorldTotalSeconds(), true);
 
 	// decay AI warning values from corpses
 	DecayRottingCorpseAIWarnings();

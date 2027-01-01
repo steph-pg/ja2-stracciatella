@@ -19,6 +19,7 @@
 #include "Interface_Items.h"
 #include "Interface_Panels.h"
 #include "Isometric_Utils.h"
+#include "Fire_Effects.h"
 #include "LightEffects.h"
 #include "Line.h"
 #include "Map_Information.h"
@@ -280,6 +281,7 @@ void HandleOverheadMap(void)
 	{
 		DecaySmokeEffects(GetWorldTotalSeconds(), false);
 		DecayLightEffects(GetWorldTotalSeconds(), false);
+		DecayFires(GetWorldTotalSeconds(), false);
 	}
 
 	RenderOverheadMap(0, WORLD_COLS / 2, STD_SCREEN_X, STD_SCREEN_Y, STD_SCREEN_X + 640, STD_SCREEN_Y + 320, FALSE);
