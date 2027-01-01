@@ -96,10 +96,9 @@
   //  vanilla setting: 1.0
   "night_vision_reduction_factor": 1.0,
 
-  //  Chance in % that an enemy or militia soldier drops their spare ammo when they die.
-  //  vanilla values: 50, 5
+  //  Chance in % that an enemy soldier drops their spare ammo when they die.
+  //  vanilla value: 50
   "enemy_ammo_drop_chance": 50,
-  "militia_ammo_drop_chance": 5,
 
   //  Everyone will be able to interrupt multiple times in the same turn. Vanilla behaviour is that if you skipped reacting to the first interrupt
   //  (say your buddies took care of it), you'd still get skipped for any further interrupts. Annoying in ambushes or when sneaking.
