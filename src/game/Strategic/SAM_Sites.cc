@@ -6,9 +6,11 @@
 #include "SamSiteModel.h"
 #include "SaveLoadMap.h"
 #include "StrategicMap.h"
+#include "Strategic_Movement.h"
 #include "TileDat.h"
 #include "TileDef.h"
 #include "WorldMan.h"
+#include "policy/GamePolicy.h"
 #include <string_theory/format>
 
 
@@ -52,9 +54,12 @@ void UpdateSAMDoneRepair(const SGPSector& sec)
 	GridNo const gridno = samSite->gridNos[0];
 	if (sec == gWorldSector)
 	{ // Sector loaded, update graphic
-		ApplyMapChangesToMapTempFile app;
-		RemoveStruct(gridno, damaged_graphic);
-		AddStructToHead(gridno, good_graphic);
+		if (!IndexExistsInStructLayer(gridno, good_graphic))
+		{
+			ApplyMapChangesToMapTempFile app;
+			RemoveStruct(gridno, damaged_graphic);
+			AddStructToHead(gridno, good_graphic);
+		}
 	}
 	else
 	{ // We add temp changes to map not loaded
@@ -64,6 +69,34 @@ void UpdateSAMDoneRepair(const SGPSector& sec)
 
 	// SAM site may have been put back into working order
 	UpdateAirspaceControl();
+}
+
+void HourlySAMSiteRepairUpdate()
+{
+	int const repair_hours = gamepolicy(sam_site_repair_days) * 24;
+	if (repair_hours == 0) return;
+
+	for (auto const* const site : GCM->getSamSites())
+	{
+		SGPSector const sector(site->sectorId);
+		StrategicMapElement& e = StrategicMap[sector.AsStrategicIndex()];
+
+		if (!e.fEnemyControlled || e.bSAMCondition >= MIN_CONDITION_FOR_SAM_SITE_TO_WORK)
+		{
+			e.usSAMHoursBroken = 0;
+			continue;
+		}
+
+		// Nobody works on it while there are mercs around
+		if (PlayerMercsInSector(sector) != 0) continue;
+
+		if (++e.usSAMHoursBroken < repair_hours) continue;
+
+		SLOGD("The enemy has repaired the SAM site in sector {}", sector);
+		e.usSAMHoursBroken = 0;
+		e.bSAMCondition    = 100;
+		UpdateSAMDoneRepair(sector);
+	}
 }
 
 void UpdateAirspaceControl()

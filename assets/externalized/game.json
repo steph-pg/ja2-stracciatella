@@ -281,5 +281,10 @@
   //  Threshold (numerator) above which a suppressed soldier drops to a lower stance.
   //  Set to 0 to make soldiers always react (1.13 behaviour); raise it to make them even more resistant (it's not the same as suppression tolerance).
   //  vanilla setting: 130
-  "suppression_fire_reaction_threshold": 130
+  "suppression_fire_reaction_threshold": 130,
+
+  //  Number of days the enemy needs to repair a broken SAM site in a sector it still controls. No progress is made while your mercs are in the sector.
+  //  Set to 0 to have SAM sites repaired only by arriving reinforcements.
+  //  vanilla setting: 0
+  "sam_site_repair_days": 0
 }

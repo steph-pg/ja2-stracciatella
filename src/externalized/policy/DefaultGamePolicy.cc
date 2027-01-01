@@ -108,6 +108,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 
 	suppression_fire_modifier = gp.getOptionalUInt("suppression_fire_modifier", 6);
 	suppression_fire_reaction_threshold = gp.getOptionalUInt("suppression_fire_reaction_threshold", 130);
+
+	sam_site_repair_days = gp.getOptionalUInt("sam_site_repair_days", 0);
 }
 
 /** Check if a hotkey is enabled. */

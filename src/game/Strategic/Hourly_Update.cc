@@ -8,6 +8,7 @@
 #include "Campaign.h"
 #include "Morale.h"
 #include "Quests.h"
+#include "SAM_Sites.h"
 #include "Game_Clock.h"
 #include "Overhead.h"
 #include "Boxing.h"
@@ -52,6 +53,9 @@ void HandleHourlyUpdate()
 
 	// check mines for monster infestation/extermination
 	HourlyMinesUpdate();
+
+	// let the enemy repair broken SAM sites
+	HourlySAMSiteRepairUpdate();
 
 	// check how well the player is doing right now
 	HourlyProgressUpdate();

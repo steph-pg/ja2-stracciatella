@@ -136,6 +136,7 @@ struct StrategicMapElement
 	BOOLEAN fEnemyControlled;   // enemy controlled or not
 	BOOLEAN fEnemyAirControlled;
 	INT8    bSAMCondition; // SAM Condition .. 0 - 100, just like an item's status
+	UINT16  usSAMHoursBroken; // For how long the enemy has been repairing the SAM site
 };
 
 extern StrategicMapElement StrategicMap[MAP_WORLD_X * MAP_WORLD_Y];

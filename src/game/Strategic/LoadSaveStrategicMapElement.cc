@@ -16,7 +16,8 @@ void ExtractStrategicMapElementFromFile(HWFILE const f, StrategicMapElement& e)
 	EXTR_BOOL(d, e.fEnemyAirControlled)
 	EXTR_SKIP(d, 1)
 	EXTR_I8(  d, e.bSAMCondition)
-	EXTR_SKIP(d, 20)
+	EXTR_U16( d, e.usSAMHoursBroken)
+	EXTR_SKIP(d, 18)
 	Assert(d.getConsumed() == lengthof(data));
 }
 
@@ -31,7 +32,8 @@ void InjectStrategicMapElementIntoFile(HWFILE const f, StrategicMapElement const
 	INJ_BOOL(d, e.fEnemyAirControlled)
 	INJ_SKIP(d, 1)
 	INJ_I8(  d, e.bSAMCondition)
-	INJ_SKIP(d, 20)
+	INJ_U16( d, e.usSAMHoursBroken)
+	INJ_SKIP(d, 18)
 	Assert(d.getConsumed() == lengthof(data));
 
 	f->write(data, sizeof(data));

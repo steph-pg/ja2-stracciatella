@@ -17,6 +17,9 @@ void InitializeSAMSites();
 
 void UpdateSAMDoneRepair(const SGPSector& sector);
 
+// Let the enemy repair broken SAM sites it still holds, see sam_site_repair_days
+void HourlySAMSiteRepairUpdate();
+
 void UpdateAirspaceControl();
 
 bool IsThisSectorASAMSector(const SGPSector& sector);
