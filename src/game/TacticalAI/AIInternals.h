@@ -128,7 +128,7 @@ enum ItemSearchReason
 INT16 AdvanceToFiringRange( SOLDIERTYPE * pSoldier, INT16 sClosestOpponent );
 UINT8 APsToReadyWeaponAfterMoving(SOLDIERTYPE *pSoldier);
 
-void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot);
+void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot, bool fSeenOnly = false);
 void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAttack);
 void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab );
 

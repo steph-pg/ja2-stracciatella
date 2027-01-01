@@ -138,7 +138,9 @@ static bool FindShotTarget(SOLDIERTYPE* const pSoldier, SOLDIERTYPE* const pOppo
 		return true;
 	}
 
-	if ((bKnowledge == HEARD_THIS_TURN || bKnowledge == HEARD_LAST_TURN) &&
+	// a sighting outranks a noise, so knowledge may still say seen after a shot is heard
+	if ((bKnowledge == HEARD_THIS_TURN || bKnowledge == HEARD_LAST_TURN ||
+			bKnowledge == SEEN_THIS_TURN || bKnowledge == SEEN_LAST_TURN) &&
 		gfLastKnownOppLocIsShot[pSoldier->ubID][pOpponent->ubID] &&
 		gsLastKnownOppLoc[pSoldier->ubID][pOpponent->ubID] != NOWHERE)
 	{
@@ -206,7 +208,7 @@ static void ConsiderSuppression(SOLDIERTYPE* const pSoldier, SOLDIERTYPE* const 
 }
 
 
-void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
+void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot, bool const fSeenOnly)
 {
 	INT32 iAttackValue;
 	INT32 iThreatValue;
@@ -234,6 +236,14 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 	InitAttackType(&BestSuppression);
 	INT32 iBestSuppressionValue = 0;
 
+	// the chance to hit depends on these, so they follow each opponent below
+	INT8 const bOldTargetLevel     = pSoldier->bTargetLevel;
+	INT8 const bOldTargetCubeLevel = pSoldier->bTargetCubeLevel;
+
+	// still set after a burst, and would void the aim bonus
+	INT8 const bOldDoBurst = pSoldier->bDoBurst;
+	pSoldier->bDoBurst = 0;
+
 	// hang a pointer into active soldier's personal opponent list
 	//pbPersOL = &(pSoldier->bOppList[0]);
 
@@ -250,8 +260,11 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			continue;          // next merc
 
 		ShotTarget target;
-		if (!FindShotTarget(pSoldier, pOpponent, fShootUnseen, target))
+		if (!FindShotTarget(pSoldier, pOpponent, fShootUnseen && !fSeenOnly, target))
 			continue;  // next opponent
+
+		pSoldier->bTargetLevel     = target.bLevel;
+		pSoldier->bTargetCubeLevel = 0;
 
 		// seen by a team-mate only
 		bool const fSpotted = !target.fNotInSight && pSoldier->bOppList[pOpponent->ubID] != SEEN_CURRENTLY;
@@ -375,7 +388,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 
 		// if we can't REALLY hit at all
 		if (ubChanceToReallyHit == 0)
+		{
+			ConsiderSuppression(pSoldier, pOpponent, target, ubMinAPcost, fMaySuppress, BestSuppression, iBestSuppressionValue);
 			continue;          // next opponent
+		}
 
 		// really limit knife throwing so it doesn't look wrong
 		if ( GCM->getItem(pSoldier->usAttackingWeapon)->getItemClass() == IC_THROWING_KNIFE && (ubChanceToReallyHit < 30 || ( PythSpacesAway( pSoldier->sGridNo, pOpponent->sGridNo ) > CalcMaxTossRange( pSoldier, THROWING_KNIFE, FALSE ) / 2 ) ) )
@@ -438,11 +454,16 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		}
 	}
 
+	pSoldier->bTargetLevel     = bOldTargetLevel;
+	pSoldier->bTargetCubeLevel = bOldTargetCubeLevel;
+
 	if (!pBestShot->ubPossible && BestSuppression.ubPossible)
 	{
 		BestSuppression.bWeaponIn = pBestShot->bWeaponIn;
 		*pBestShot = BestSuppression;
 	}
+
+	pSoldier->bDoBurst = bOldDoBurst;
 }
 
 
@@ -1004,7 +1025,7 @@ static void CalcBestThrow(SOLDIERTYPE* pSoldier, ATTACKTYPE* pBestThrow)
 
 				// mortars are inherently quite inaccurate, don't get proximity bonus
 				// rockets can go right past people too so...
-				if (usInHand != MORTAR && EXPLOSIVE_GUN( usInHand ) )
+				if (usInHand != MORTAR && !EXPLOSIVE_GUN( usInHand ) )
 				{
 					// special 50% to Hit bonus: this reflects that even if a tossed item
 					// misses by a bit, it's still likely to affect the intended target(s)
@@ -1167,8 +1188,6 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		// if opponent doesn't see the attacker
 		if (pOpponent->bOppList[pSoldier->ubID] != SEEN_CURRENTLY)
 		{
-			fSurpriseStab = TRUE;
-
 			// and he's only one space away from attacker
 			if (SpacesAway(pSoldier->sGridNo,pOpponent->sGridNo) == 1)
 			{
@@ -1923,6 +1942,13 @@ void CheckIfTossPossible(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 }
 
 
+static bool IsSpreadTarget(SOLDIERTYPE const* const pSoldier, SOLDIERTYPE const* const pTarget)
+{
+	return pTarget && pSoldier->bOppList[pTarget->ubID] == SEEN_CURRENTLY &&
+		!CONSIDERED_NEUTRAL(pSoldier, pTarget) && pSoldier->bSide != pTarget->bSide;
+}
+
+
 static INT8 CountAdjacentSpreadTargets(SOLDIERTYPE* pSoldier, INT16 sFirstTarget, INT8 bTargetLevel)
 {
 	// return the number of people next to this guy for burst-spread purposes
@@ -2039,14 +2065,10 @@ static INT8 CountAdjacentSpreadTargets(SOLDIERTYPE* pSoldier, INT16 sFirstTarget
 		}
 		sTarget = sFirstTarget + DirIncrementer[bCheckDir];
 		SOLDIERTYPE* const pTarget = WhoIsThere2(sTarget, bTargetLevel);
-		if (pTarget)
+		if (IsSpreadTarget(pSoldier, pTarget))
 		{
-			// check to see if guy is visible
-			if (pSoldier->bOppList[ pTarget->ubID ] == SEEN_CURRENTLY)
-			{
-				pTargets[bTargetIndex] = pTarget;
-				bTargets++;
-			}
+			pTargets[bTargetIndex] = pTarget;
+			bTargets++;
 		}
 	}
 	return( bTargets - 1 );
@@ -2168,7 +2190,7 @@ INT16 CalcSpreadBurst( SOLDIERTYPE * pSoldier, INT16 sFirstTarget, INT8 bTargetL
 		}
 		sTarget = sFirstTarget + DirIncrementer[bCheckDir];
 		SOLDIERTYPE* const pTarget = WhoIsThere2(sTarget, bTargetLevel);
-		if (pTarget && pSoldier->bOppList[ pTarget->ubID ] == SEEN_CURRENTLY)
+		if (IsSpreadTarget(pSoldier, pTarget))
 		{
 			bOtherAdjacents = CountAdjacentSpreadTargets( pSoldier, sTarget, bTargetLevel );
 			if (bOtherAdjacents > bAdjacents)

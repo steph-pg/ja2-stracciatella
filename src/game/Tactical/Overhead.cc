@@ -618,6 +618,8 @@ void ExecuteOverhead(void)
 			{
 				HandlePanelFaceAnimations(pSoldier);
 
+				HandleDoorRetry(*pSoldier);
+
 				// Handle damage counters
 				if (pSoldier->fDisplayDamage)
 				{
@@ -2304,8 +2306,8 @@ void SlideTo(SOLDIERTYPE* const tgt, const BOOLEAN fSetLocator)
 }
 
 
-// Center the camera on the soldier, even when it is already on screen, and
-// flash its locator (removing any other locator).
+// Center the camera on the soldier, even when it is already on screen, switch
+// to its level and flash its locator (removing any other locator).
 static void CenterOnEnemy(SOLDIERTYPE* const tgt)
 {
 	FOR_EACH_SOLDIER(s)
@@ -2315,6 +2317,7 @@ static void CenterOnEnemy(SOLDIERTYPE* const tgt)
 
 	// Cancel any slide in progress, it would move the camera away again
 	gTacticalStatus.sSlideTarget = NOWHERE;
+	ChangeInterfaceLevel(tgt->bLevel);
 	LocateSoldier(tgt, 10); // 10: force centering even when on screen
 }
 
@@ -4942,7 +4945,6 @@ void CycleVisibleEnemies( SOLDIERTYPE *pSrcSoldier )
 		{
 			pSrcSoldier->ubLastEnemyCycledID = s->ubID;
 			CenterOnEnemy(s);
-			ChangeInterfaceLevel(s->bLevel);
 			return;
 		}
 	}
@@ -4962,7 +4964,6 @@ void CycleVisibleEnemies( SOLDIERTYPE *pSrcSoldier )
 		{
 			pSrcSoldier->ubLastEnemyCycledID = s->ubID;
 			CenterOnEnemy(s);
-			ChangeInterfaceLevel(s->bLevel);
 			return;
 		}
 	}
@@ -5877,7 +5878,11 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 
 		if (pSoldier->uiStatusFlags & SOLDIER_PC)
 		{
+			// Unlocking the UI ends our team's flashes, but the others have yet to look for this one
+			BOOLEAN const fFlash = gamepolicy(muzzle_flashes_reveal_location) && pSoldier->fMuzzleFlash;
+			if (fFlash) pSoldier->fMuzzleFlash = FALSE;
 			UnSetUIBusy(pSoldier);
+			if (fFlash) pSoldier->fMuzzleFlash = TRUE;
 		}
 		else
 		{
@@ -5939,7 +5944,12 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 
 	if ( gTacticalStatus.uiFlags & CHECK_SIGHT_AT_END_OF_ATTACK )
 	{
+		// This look allows no interrupts, so leave the flash for the one below
+		BOOLEAN const fFlash = gamepolicy(muzzle_flashes_reveal_location) &&
+			(gTacticalStatus.uiFlags & INCOMBAT) && pSoldier && pSoldier->fMuzzleFlash;
+		if (fFlash) pSoldier->fMuzzleFlash = FALSE;
 		AllTeamsLookForAll( FALSE );
+		if (fFlash) pSoldier->fMuzzleFlash = TRUE;
 
 		// call fov code
 		FOR_EACH_IN_TEAM(pSightSoldier, OUR_TEAM)
@@ -5964,8 +5974,8 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 	// Interrupts are allowed on that look, so whoever picks the firer up by the flash can
 	// react to them. The spotter has to meet the standard conditions and win an interrupt
 	// duel: gfMuzzleFlashSighting denies them the free interrupt they would otherwise get
-	// for seeing someone who cannot see back, which in the dark is every onlooker the flash
-	// reveals the firer to. A shot in the dark is therefore not a free reaction for the
+	// for seeing someone who cannot see back, which in the dark is every onlooker facing
+	// the flash. A shot in the dark is therefore not a free reaction for the
 	// whole squad. The attack busy count was decremented at the top of this function, so
 	// the shot itself no longer blocks the duel.
 	if ( gamepolicy(muzzle_flashes_reveal_location) &&
@@ -5974,6 +5984,12 @@ static SOLDIERTYPE* InternalReduceAttackBusyCount(SOLDIERTYPE* const pSoldier, c
 		gfMuzzleFlashSighting = TRUE;
 		HandleSight( *pSoldier, SIGHT_LOOK | SIGHT_INTERRUPT | SIGHT_RADIO );
 		gfMuzzleFlashSighting = FALSE;
+
+		// Nobody interrupted our merc, so the flash is over
+		if ( pSoldier->bTeam == OUR_TEAM && gTacticalStatus.ubCurrentTeam == OUR_TEAM )
+		{
+			EndMuzzleFlash( pSoldier );
+		}
 	}
 
 	// A shot fired back at the firer spends the flash that gave them away: in turn-based

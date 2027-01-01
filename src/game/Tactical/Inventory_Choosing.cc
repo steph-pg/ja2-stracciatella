@@ -572,7 +572,7 @@ static void ChooseWeaponForSoldierCreateStruct(SOLDIERCREATE_STRUCT* pp, INT8 bW
 
 
 	// the weapon class here ranges from 1 to 11, so subtract 1 to get a gun level
-	usGunIndex = SelectStandardArmyGun( (UINT8) (bWeaponClass - 1));
+	usGunIndex = pp->fSamCounterattack ? GCM->getWeaponByName("COMMANDO")->getItemIndex() : SelectStandardArmyGun( (UINT8) (bWeaponClass - 1));
 
 
 	if( bAmmoClips )
@@ -679,7 +679,13 @@ static void ChooseWeaponForSoldierCreateStruct(SOLDIERCREATE_STRUCT* pp, INT8 bW
 		Object.fFlags |= OBJECT_UNDROPPABLE;
 		PlaceObjectInSoldierCreateStruct( pp, &Object );
 	}
-	if( usAttachIndex )
+	if( pp->fSamCounterattack && !(pp->Inv[ HANDPOS ].fFlags & OBJECT_NO_OVERWRITE) )
+	{
+		CreateItem( SILENCER, 100, &Object );
+		Object.fFlags |= OBJECT_UNDROPPABLE;
+		AttachObject( NULL, &(pp->Inv[ HANDPOS ]), &Object );
+	}
+	if( usAttachIndex && !(pp->fSamCounterattack && usAttachIndex == SILENCER) )
 	{
 		CreateItem( usAttachIndex, 100, &Object );
 		Object.fFlags |= OBJECT_UNDROPPABLE;
@@ -1667,6 +1673,8 @@ static void RandomlyChooseWhichItemsAreDroppable(SOLDIERCREATE_STRUCT* pp, INT8 
 		{
 			auto const usItem{ pp->Inv[ i ].usItem };
 			auto * const itemModel{ GCM->getItem(usItem) };
+			// the SAM counterattack squad never drops its guns
+			if (pp->fSamCounterattack && itemModel->getItemClass() == IC_GUN) continue;
 			// if it's a weapon (monster parts included - they won't drop due to checks elsewhere!)
 			if (usItem > NONE && itemModel->isWeapon())
 			{
@@ -1753,7 +1761,7 @@ static void RandomlyChooseWhichItemsAreDroppable(SOLDIERCREATE_STRUCT* pp, INT8 
 		}
 	}
 
-	if (fWeapon) MakeOneItemOfClassDroppable(pp, IC_LAUNCHER | IC_GUN);
+	if (fWeapon) MakeOneItemOfClassDroppable(pp, pp->fSamCounterattack ? IC_LAUNCHER : IC_LAUNCHER | IC_GUN);
 	if (fArmour) MakeOneItemOfClassDroppable(pp, IC_ARMOUR);
 
 	if( fKnife)

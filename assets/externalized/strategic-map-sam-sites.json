@@ -8,22 +8,42 @@
  * Fields:
  *  - sector:    Sector where the SAM site is in. The game expects SAM sites in the order of D2, D15, I8 and N4.
  *  - gridNos:    The 2 adjacent map tiles where the controller computer is. Damages to these gridNos can disable the SAM site.
+ *  - launchers: Optional. The missile launchers, only used with sam_launchers_destructible in game.json. Destroying all
+ *               of them disables the SAM site.
+ *      - gridNos:     The base tile of each launcher.
+ *      - tileGraphic: The intact launcher. The next subIndex must be the destroyed one.
  */
 [
     {   // SAM_SITE_ONE
         "sector": "D2",
-        "gridNos": [ 10196, 10195 ]
+        "gridNos": [ 10196, 10195 ],
+        "launchers": {
+            "gridNos": [ 10636, 10643, 10650, 10657, 10664 ],
+            "tileGraphic": { "type": "NINTHOSTRUCT", "subIndex": 11 }
+        }
     },
     {   // SAM_SITE_TWO
         "sector": "D15",
-        "gridNos": [ 11295, 11135 ]
+        "gridNos": [ 11295, 11135 ],
+        "launchers": {
+            "gridNos": [ 12539, 12547, 12556, 14139, 14307, 14317 ],
+            "tileGraphic": { "type": "TENTHOSTRUCT", "subIndex": 11 }
+        }
     },
     {   // SAM_SITE_THREE
         "sector": "I8",
-        "gridNos": [ 16080, 15920 ]
+        "gridNos": [ 16080, 15920 ],
+        "launchers": {
+            "gridNos": [ 9013, 9029, 11413, 11429, 13813 ],
+            "tileGraphic": { "type": "TENTHOSTRUCT", "subIndex": 11 }
+        }
     },
     {   // SAM_SITE_FOUR
         "sector": "N4",
-        "gridNos": [ 11913, 11912 ]
+        "gridNos": [ 11913, 11912 ],
+        "launchers": {
+            "gridNos": [ 10934, 11102, 12534, 12542, 14134, 14302 ],
+            "tileGraphic": { "type": "NINTHOSTRUCT", "subIndex": 11 }
+        }
     }
 ]

@@ -19,6 +19,34 @@ items:
       maxLength: 2
       items:
         $ref: types/uint16.schema.yaml
+    launchers:
+      title: Launchers
+      description: |
+        The missile launchers, only used with `sam_launchers_destructible` in game.json. Destroying all of them
+        disables the SAM site.
+      type: object
+      properties:
+        gridNos:
+          title: Launcher Grid Numbers
+          description: The base tile of each launcher.
+          type: array
+          items:
+            $ref: types/uint16.schema.yaml
+        tileGraphic:
+          title: Launcher Graphic
+          description: The intact launcher. The next `subIndex` must be the destroyed one.
+          type: object
+          properties:
+            type:
+              type: string
+            subIndex:
+              $ref: types/uint16.schema.yaml
+          required:
+          - type
+          - subIndex
+      required:
+      - gridNos
+      - tileGraphic
     sector:
       title: Sector
       description: Sector where the SAM site is in. The game expects SAM sites in the order of D2, D15, I8 and N4.

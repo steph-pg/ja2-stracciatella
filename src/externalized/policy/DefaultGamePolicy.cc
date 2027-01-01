@@ -109,6 +109,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	shot_locks_damage_contents = gp.getOptionalBool("shot_locks_damage_contents", false);
 	path_through_windows = gp.getOptionalBool("path_through_windows", false);
 	thrown_knives_stay_clean = gp.getOptionalBool("thrown_knives_stay_clean", false);
+	show_garrison_size = gp.getOptionalBool("show_garrison_size", true);
 
 	auto imp = gp["imp"].toObject();
 	imp_load_saved_merc_by_nickname = imp.getOptionalBool("load_saved_merc_by_nickname");
@@ -171,6 +172,14 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	alcohol_crash_morale_loss = gp.getOptionalUInt("alcohol_crash_morale_loss", 10);
 
 	night_goggles_need_batteries = gp.getOptionalBool("night_goggles_need_batteries", false);
+
+	skip_mine_locator = gp.getOptionalBool("skip_mine_locator");
+
+	notify_red_alert = gp.getOptionalBool("notify_red_alert");
+
+	door_retry_delay = gp.getOptionalUInt("door_retry_delay", 0);
+
+	sam_launchers_destructible = gp.getOptionalBool("sam_launchers_destructible");
 }
 
 /** Check if a hotkey is enabled. */

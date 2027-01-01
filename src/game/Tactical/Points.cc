@@ -790,7 +790,8 @@ void UnusedAPsToBreath(SOLDIERTYPE *pSold)
 		HandleBPEffectDueToDrugs( pSold, &sBreathChange );
 
 		// adjust breath only, don't touch action points!
-		DeductPoints(pSold,0,(INT16)sBreathChange );
+		// Not exertion: this also runs for mercs outside the sector, whose animation is stale
+		DeductPoints(pSold,0,(INT16)sBreathChange, FALSE );
 
 	}
 }

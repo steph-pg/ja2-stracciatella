@@ -106,6 +106,8 @@ struct SOLDIERCREATE_STRUCT
 	BOOLEAN fUseGivenVehicle;
 	INT8    bUseGivenVehicleID;
 	BOOLEAN fHasKeys;
+
+	BOOLEAN fSamCounterattack; // gets the gun of the squad sent to retake a SAM site
 };
 
 extern Observable<SOLDIERTYPE*> OnCreateSoldier;
@@ -123,7 +125,7 @@ SOLDIERTYPE* TacticalCreateSoldier(SOLDIERCREATE_STRUCT const&);
 SOLDIERTYPE* TacticalCreateSoldierFromExisting(const SOLDIERTYPE*);
 
 //Randomly generated enemies used by strategic AI.
-SOLDIERTYPE* TacticalCreateEnemySoldier(SoldierClass);
+SOLDIERTYPE* TacticalCreateEnemySoldier(SoldierClass, bool sam_counterattack = false);
 SOLDIERTYPE* TacticalCreateMilitia( UINT8 ubMilitiaClass );
 SOLDIERTYPE* TacticalCreateCreature( INT8 bCreatureBodyType );
 

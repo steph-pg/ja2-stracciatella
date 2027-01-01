@@ -856,17 +856,23 @@ static void UseGun(SOLDIERTYPE * const pSoldier, GridNo const sTargetGridNo)
 			}
 			else if ( !gamepolicy(muzzle_flashes_reveal_location) )
 			{
-				// vanilla clears the flash for a flashless shot. With the policy on the two
-				// hands of a two-pistol attack arrive here as separate shots, so a silenced
-				// hand must not cancel out the flash of the unsilenced one; the flag is
-				// turned off again at the end of the turn (EndMuzzleFlash).
 				pSoldier->fMuzzleFlash = FALSE;
+			}
+			else if ( pSoldier->fMuzzleFlash && pSoldier->ubAttackingHand != SECONDHANDPOS )
+			{
+				// Left over from an earlier attack. The second hand of a two-pistol attack
+				// must not cancel out the flash of the first.
+				EndMuzzleFlash( pSoldier );
 			}
 		}
 	}
 	else //  throwing knife
 	{
 		fBuckshot = FALSE;
+		if ( gamepolicy(muzzle_flashes_reveal_location) && pSoldier->fMuzzleFlash )
+		{
+			EndMuzzleFlash( pSoldier );
+		}
 		pSoldier->fMuzzleFlash = FALSE;
 
 		// Deduct knife from inv! (not here, later?)
@@ -1779,12 +1785,11 @@ void StructureHit(BULLET* const pBullet, const UINT16 usStructureID, const INT32
 		{
 			RemoveBullet(pBullet);
 
-			// Reduce attacker count!
+			// Ignite first, so the attack is not over before the blast
+			IgniteExplosion(attacker, 0, adjustedGridNo, C1, level);
+
 			SLOGD("Freeing up attacker - end of LAW fire");
 			FreeUpAttacker(attacker);
-
-			IgniteExplosion(attacker, 0, adjustedGridNo, C1, level);
-			//FreeUpAttacker(attacker);
 
 			return;
 		}
@@ -1793,12 +1798,11 @@ void StructureHit(BULLET* const pBullet, const UINT16 usStructureID, const INT32
 		{
 			RemoveBullet(pBullet);
 
-			// Reduce attacker count!
+			// Ignite first, so the attack is not over before the blast
+			IgniteExplosion(attacker, 0, adjustedGridNo, TANK_SHELL, sZPos >= WALL_HEIGHT);
+
 			SLOGD("Freeing up attacker - end of TANK fire");
 			FreeUpAttacker(attacker);
-
-			IgniteExplosion(attacker, 0, adjustedGridNo, TANK_SHELL, sZPos >= WALL_HEIGHT);
-			//FreeUpAttacker(attacker);
 
 			return;
 		}

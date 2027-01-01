@@ -827,6 +827,17 @@ struct SOLDIERTYPE
 	INT16 sLastTwoLocations[2];
 	INT32 uiTimeSinceLastBleedGrunt;
 
+	// failed attempt at a lock to repeat, not saved
+	struct
+	{
+		UINT8  ubHandleCode; // HANDLE_DOOR_DENIED if there is none
+		INT8   bDirection;
+		INT16  sSoldierGridNo;
+		INT16  sStructGridNo;
+		UINT16 usStructureID;
+		UINT32 uiIdleSince;
+	} doorRetry;
+
 	// life with half of the bandaged damage counted back
 	INT8 effectiveLife() const { return bLife + (bLifeMax - bLife - bBleeding) / 2; }
 };

@@ -946,6 +946,16 @@ INT16 MaxDistanceVisible( void )
 }
 
 
+// Within one direction step, like the muzzle flash checks in HearNoise() and NoticeUnseenAttacker()
+static bool IsFacingGridNo(SOLDIERTYPE const& s, GridNo const gridno)
+{
+	INT8 const bDir = (INT8)GetDirectionToGridNoFromGridNo(s.sGridNo, gridno);
+	return s.bDirection == bDir ||
+		s.bDirection == OneCDirection(bDir) ||
+		s.bDirection == OneCCDirection(bDir);
+}
+
+
 INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjectDir, INT16 sSubjectGridNo, INT8 bLevel)
 {
 	int sDistVisible;
@@ -953,7 +963,8 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 	// IMPORTANT! WhoIsThere2 can return a null-pointer for grid calcs
 	const SOLDIERTYPE* const pSubject = WhoIsThere2(sSubjectGridNo, bLevel);
 	// muzzleflash can only considered if there is actually a soldier on the grid_no
-	BOOLEAN const hasMuzzleFlash = pSubject && pSubject->fMuzzleFlash;
+	BOOLEAN const hasMuzzleFlash = pSubject && pSubject->fMuzzleFlash &&
+		(!gamepolicy(muzzle_flashes_reveal_location) || IsFacingGridNo(*pSoldier, sSubjectGridNo));
 
 	if (pSoldier->uiStatusFlags & SOLDIER_MONSTER)
 	{
@@ -2275,7 +2286,6 @@ static void ResetLastKnownLocs(SOLDIERTYPE const& s)
 		gsLastSeenOppLoc[s.ubID][tgt_id] = NOWHERE;
 		// IAN added this June 14/97
 		gsPublicLastKnownOppLoc[s.bTeam][tgt_id] = NOWHERE;
-		gsPublicLastSeenOppLoc[s.bTeam][tgt_id] = NOWHERE;
 	}
 }
 
@@ -2741,6 +2751,14 @@ void RadioSightings(SOLDIERTYPE* const pSoldier, SOLDIERTYPE* const about, UINT8
 		// AS THE PUBLIC KNOWLEDGE, SO WE WILL REPLACE THE PUBLIC KNOWLEDGE
 		SLOGD("UPDATE PUBLIC: soldier {} SEEING soldier {}",
 			pSoldier->ubID, pOpponent->ubID);
+
+		// a sighting that is over still tells the team where it was
+		if (*pPersOL > SEEN_CURRENTLY && gsLastSeenOppLoc[pSoldier->ubID][pOpponent->ubID] != NOWHERE)
+		{
+			gsPublicLastSeenOppLoc[ubTeamToRadioTo][pOpponent->ubID] = gsLastSeenOppLoc[pSoldier->ubID][pOpponent->ubID];
+			gbPublicLastSeenOppLevel[ubTeamToRadioTo][pOpponent->ubID] = gbLastSeenOppLevel[pSoldier->ubID][pOpponent->ubID];
+		}
+
 		UpdatePublic(ubTeamToRadioTo, pOpponent, *pPersOL,
 				gsLastKnownOppLoc[pSoldier->ubID][pOpponent->ubID],
 				gbLastKnownOppLevel[pSoldier->ubID][pOpponent->ubID]);

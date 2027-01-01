@@ -21,6 +21,7 @@
 #include "Render_Fun.h"
 #include "Rotting_Corpses.h"
 #include "Scheduling.h"
+#include "SkillCheck.h"
 #include "Soldier_Ani.h"
 #include "Soldier_Functions.h"
 #include "Soldier_Macros.h"
@@ -1456,10 +1457,42 @@ static INT8 DecideActionYellow(SOLDIERTYPE* pSoldier)
 }
 
 
+enum class UnseenShot { HOLD, SINGLE, BURST };
+
+// How to fire the gun in hand at a target we do not see ourselves, if at all.
+static UnseenShot DecideUnseenShot(SOLDIERTYPE* const pSoldier, ATTACKTYPE const& shot, UINT8 const ubStanceCost)
+{
+	OBJECTTYPE const& gun = pSoldier->inv[HANDPOS];
+
+	// very unlikely shots are only worth a burst or a spread of buckshot; spotted targets need a good single shot
+	bool const fTooUnlikelyForSingle = shot.bTargetCubeLevel != 0 || shot.ubChanceToReallyHit <= 5 ||
+		(shot.fSpotted && shot.ubChanceToReallyHit < MIN_CHANCE_FOR_SPOTTED_SINGLE_SHOT);
+
+	// tanks can only burst
+	if (!fTooUnlikelyForSingle && !TANK(pSoldier))
+		return UnseenShot::SINGLE;
+
+	INT8 const bAPsForAttack = pSoldier->bActionPoints - ubStanceCost - (shot.ubAPCost - shot.ubAimTime);
+	bool const fCanBurst = IsGunBurstCapable(pSoldier, HANDPOS) && gun.ubGunShotsLeft > 1 &&
+		shot.opponent->bLife >= OKLIFE && bAPsForAttack >= CalcAPsToBurst(CalcActionPoints(pSoldier), gun);
+	if (!fCanBurst && (TANK(pSoldier) || gun.ubGunAmmoType != AMMO_BUCKSHOT))
+		return UnseenShot::HOLD;
+
+	// a long chance only half the time, so we still advance; no second roll after turning to fire
+	bool const fTurnedToFire = pSoldier->bLastAction == AI_ACTION_CHANGE_FACING &&
+		pSoldier->bDirection == GetDirectionToGridNoFromGridNo(pSoldier->sGridNo, shot.sTarget);
+	if (fTooUnlikelyForSingle && !fTurnedToFire && PreRandom(100) >= 50)
+		return UnseenShot::HOLD;
+
+	return fCanBurst ? UnseenShot::BURST : UnseenShot::SINGLE;
+}
+
+
 // fire right away, or change stance and fire next
 static INT8 FireGunOrChangeStanceFirst(SOLDIERTYPE *pSoldier, const ATTACKTYPE &attack, UINT8 ubStance)
 {
 	pSoldier->bTargetCubeLevel = attack.bTargetCubeLevel;
+	pSoldier->fDoSpread        = FALSE;
 
 	if (ubStance != 0)
 	{
@@ -1557,8 +1590,17 @@ static void PlanCoverAfterShot(SOLDIERTYPE* const pSoldier, ATTACKTYPE const& at
 		CalcAPsToBurst(CalcActionPoints(pSoldier), pSoldier->inv[attack.bWeaponIn]) : pSoldier->bAimTime);
 	INT8 const bAPsAfter = pSoldier->bActionPoints - ubShotAPs;
 
+	// firing again at the same target needs no turning, raising or change of target
+	INT8 const bFullAPs = CalcActionPoints(pSoldier);
+	INT8 const bAimSkill = EffectiveMarksmanship(pSoldier);
+	UINT8 ubNextShotAPs = BaseAPsToShootOrStab(bFullAPs, bAimSkill, pSoldier->inv[attack.bWeaponIn]);
+	if (attack.bWeaponIn == HANDPOS && IsValidSecondHandShot(pSoldier))
+	{
+		ubNextShotAPs = std::max(ubNextShotAPs, BaseAPsToShootOrStab(bFullAPs, bAimSkill, pSoldier->inv[SECONDHANDPOS]));
+	}
+
 	// with another shot still affordable, the next decision deals with it
-	if (bAPsAfter >= ubRawAPCost) return;
+	if (bAPsAfter >= ubNextShotAPs) return;
 
 	INT16 sCover = CoverReachableWith(pSoldier, bAPsAfter);
 	if (sCover == NOWHERE && !pSoldier->bDoBurst && pSoldier->bAimTime > 0 &&
@@ -1929,6 +1971,10 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 			pSoldier->usActionData = BestThrow.sTarget;
 			pSoldier->bAimTime			= BestThrow.ubAimTime;
 
+			// may be left over from a burst
+			pSoldier->bDoBurst         = 0;
+			pSoldier->bTargetCubeLevel = 0;
+
 			return(AI_ACTION_TOSS_PROJECTILE);
 		}
 		else		// toss/throw/launch not possible
@@ -1973,8 +2019,9 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 				if (bGunIn != HANDPOS)
 					RearrangePocket(pSoldier, HANDPOS, bGunIn, TEMPORARILY);
 
-				// now it better be a usable gun, or this guy can't shoot
-				if (GCM->getItem(pSoldier->inv[HANDPOS].usItem)->getItemClass() == IC_GUN && pSoldier->inv[HANDPOS].bGunStatus >= USABLE)
+				// now it better be a usable, loaded gun, or this guy can't shoot
+				if (GCM->getItem(pSoldier->inv[HANDPOS].usItem)->getItemClass() == IC_GUN && pSoldier->inv[HANDPOS].bGunStatus >= USABLE &&
+					pSoldier->inv[HANDPOS].ubGunShotsLeft > 0)
 				{
 					CalcBestShot(pSoldier, &BestShot);
 
@@ -1987,25 +2034,13 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 						UINT8 ubBestStance = 0;
 						UINT8 ubStanceCost = 0;
 
+						INT8 const bDirection = (INT8) GetDirectionToGridNoFromGridNo(pSoldier->sGridNo, BestShot.sTarget);
+
 						if (!fSuppress && !TANK(pSoldier) && gAnimControl[pSoldier->usAnimState].ubEndHeight != ANIM_STAND)
 						{
-							INT8 const bDirection = (INT8) GetDirectionToGridNoFromGridNo(pSoldier->sGridNo, BestShot.sTarget);
-
 							ubBestStance = ShootingStanceChange(pSoldier, &BestShot, bDirection);
 							if (ubBestStance != 0)
 							{
-								// face the target first
-								if (pSoldier->bDirection != bDirection &&
-									InternalIsValidStance(pSoldier, bDirection, gAnimControl[pSoldier->usAnimState].ubEndHeight))
-								{
-									// put the gun back; we decide again next action
-									if (bGunIn != HANDPOS)
-										RearrangePocket(pSoldier, HANDPOS, bGunIn, TEMPORARILY);
-
-									pSoldier->usActionData = bDirection;
-									return(AI_ACTION_CHANGE_FACING);
-								}
-
 								// ShootingStanceChange keeps the attack affordable
 								ubStanceCost = (UINT8) GetAPsToChangeStance(pSoldier, ubBestStance);
 
@@ -2017,30 +2052,23 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 							}
 						}
 
-						UINT8 const ubBurstAPs = CalcAPsToBurst(CalcActionPoints(pSoldier), pSoldier->inv[HANDPOS]);
-						INT8  const bAPsForAttack = pSoldier->bActionPoints - ubStanceCost - (BestShot.ubAPCost - BestShot.ubAimTime);
+						UnseenShot const shot = DecideUnseenShot(pSoldier, BestShot, ubStanceCost);
+						if (shot != UnseenShot::HOLD)
+						{
+							// face the target before a stance change
+							if (ubBestStance != 0 && pSoldier->bDirection != bDirection &&
+								InternalIsValidStance(pSoldier, bDirection, gAnimControl[pSoldier->usAnimState].ubEndHeight))
+							{
+								// put the gun back; we decide again next action
+								if (bGunIn != HANDPOS)
+									RearrangePocket(pSoldier, HANDPOS, bGunIn, TEMPORARILY);
 
-						// very unlikely shots are only worth a burst or a spread of buckshot; spotted targets need a good single shot
-						bool const fTooUnlikelyForSingle = fSuppress || (BestShot.ubChanceToReallyHit <= 5) ||
-							(BestShot.fSpotted && BestShot.ubChanceToReallyHit < MIN_CHANCE_FOR_SPOTTED_SINGLE_SHOT);
-						bool const fCanBurst = IsGunBurstCapable(pSoldier, HANDPOS) &&
-							pSoldier->inv[HANDPOS].ubGunShotsLeft > 1 && bAPsForAttack >= ubBurstAPs;
-						bool const fBuckshot = pSoldier->inv[HANDPOS].ubGunAmmoType == AMMO_BUCKSHOT;
+								pSoldier->usActionData = bDirection;
+								return(AI_ACTION_CHANGE_FACING);
+							}
 
-						// a burst or buckshot on a long chance only half the time, so we still advance
-						if (fTooUnlikelyForSingle && (fCanBurst || fBuckshot) && PreRandom(100) >= 50)
-						{
-							// not firing
-						}
-						else if (fTooUnlikelyForSingle && fCanBurst)
-						{
-							pSoldier->bDoBurst = 1;
-							pSoldier->bAimTime = 0;
-							return(FireGunOrChangeStanceFirst(pSoldier, BestShot, ubBestStance));
-						}
-						else if (!fTooUnlikelyForSingle || fBuckshot)
-						{
-							pSoldier->bAimTime = BestShot.ubAimTime;
+							pSoldier->bDoBurst = shot == UnseenShot::BURST;
+							pSoldier->bAimTime = pSoldier->bDoBurst ? 0 : BestShot.ubAimTime;
 							return(FireGunOrChangeStanceFirst(pSoldier, BestShot, ubBestStance));
 						}
 					}
@@ -2236,8 +2264,8 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 				bHidePts = -99;
 			}
 
-			// while one of the three main RED REACTIONS remains viable
-			while ((bSeekPts > -90) || (bHelpPts > -90) || (bHidePts > -90))
+			// while one of the main RED REACTIONS remains viable
+			while ((bSeekPts > -90) || (bHelpPts > -90) || (bHidePts > -90) || (bWatchPts > -90))
 			{
 				// if SEEKING is possible and at least as desirable as helping or hiding
 				if ( (bSeekPts > -90) && (bSeekPts >= bHelpPts) && (bSeekPts >= bHidePts) && (bSeekPts >= bWatchPts ) )
@@ -2762,6 +2790,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier, UINT8 ubUnconsciousOK)
 
 static INT8 DecideActionBlack(SOLDIERTYPE* pSoldier)
 {
+	bool	fUnseenBurst = false;
 	INT32	iCoverPercentBetter, iOffense, iDefense, iChance;
 	INT16	sClosestOpponent,sBestCover = NOWHERE;
 	INT16	sClosestDisturbance;
@@ -3115,6 +3144,16 @@ static INT8 DecideActionBlack(SOLDIERTYPE* pSoldier)
 				{
 					// look around for a worthy target (which sets BestShot.ubPossible)
 					CalcBestShot(pSoldier,&BestShot);
+
+					// be as picky about targets we don't see ourselves as on red alert
+					if (BestShot.ubPossible && gamepolicy(enemy_shoot_unseen) &&
+						pSoldier->bOppList[BestShot.opponent->ubID] != SEEN_CURRENTLY)
+					{
+						UnseenShot const shot = DecideUnseenShot(pSoldier, BestShot, 0);
+						fUnseenBurst = shot == UnseenShot::BURST;
+						// fall back to the opponents we do see
+						if (shot == UnseenShot::HOLD) CalcBestShot(pSoldier, &BestShot, true);
+					}
 
 					if (pSoldier->bTeam == OUR_TEAM && BestShot.ubChanceToReallyHit < 30)
 					{
@@ -3522,14 +3561,16 @@ static INT8 DecideActionBlack(SOLDIERTYPE* pSoldier)
 		// default settings
 		pSoldier->bAimTime = BestAttack.ubAimTime;
 		pSoldier->bDoBurst = 0;
+		pSoldier->fDoSpread = FALSE;
 
 		if (ubBestAttackAction == AI_ACTION_FIRE_GUN)
 		{
 			UINT8 const ubRawShotAPs = BestAttack.ubAPCost - BestAttack.ubAimTime;
 
 			// Do we need to change stance?  NB We'll have to ready our gun again
-			// (not for a suppression burst)
-			if ( BestAttack.bTargetCubeLevel == 0 && !TANK( pSoldier ) && ( pSoldier->bActionPoints - (BestAttack.ubAPCost - BestAttack.ubAimTime) ) >= (AP_CROUCH + GetAPsToReadyWeapon( pSoldier, pSoldier->usAnimState ) ) )
+			// (not for a suppression burst, or if it would cost us the burst at an unseen target)
+			INT32 const iBurstReserve = fUnseenBurst ? AP_PRONE + CalcAPsToBurst(CalcActionPoints(pSoldier), pSoldier->inv[BestAttack.bWeaponIn]) : 0;
+			if ( BestAttack.bTargetCubeLevel == 0 && !TANK( pSoldier ) && ( pSoldier->bActionPoints - (BestAttack.ubAPCost - BestAttack.ubAimTime) ) >= (AP_CROUCH + GetAPsToReadyWeapon( pSoldier, pSoldier->usAnimState ) + iBurstReserve ) )
 			{
 				// since the AI considers shooting chance from standing primarily, if we are not
 				// standing we should always consider a stance change
@@ -3611,7 +3652,7 @@ static INT8 DecideActionBlack(SOLDIERTYPE* pSoldier)
 				{
 					// Base chance of bursting is 25% if best shot was +0 aim, down to 8% at +4
 					// (a suppression shot is only worth firing as a burst)
-					if ( TANK( pSoldier ) || BestAttack.bTargetCubeLevel != 0 )
+					if ( TANK( pSoldier ) || BestAttack.bTargetCubeLevel != 0 || fUnseenBurst )
 					{
 						iChance = 100;
 					}

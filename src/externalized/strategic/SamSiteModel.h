@@ -3,7 +3,10 @@
 #include "JA2Types.h"
 #include "Json.h"
 
+#include "TilesetTileIndexModel.h"
+
 #include <array>
+#include <vector>
 
 class SamSiteModel
 {
@@ -21,4 +24,10 @@ public:
 
 	//Use 3 if / orientation, 4 if \ orientation
 	int8_t graphicIndex;
+
+	// Base gridNos of the missile launchers, empty if there are none defined
+	std::vector<GridNo> launcherGridNos;
+
+	// The intact launcher, the next sub index is the destroyed one
+	TilesetTileIndexModel launcherGraphic{ FIRSTTEXTURE, 1 };
 };

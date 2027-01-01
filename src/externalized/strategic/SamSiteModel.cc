@@ -47,7 +47,17 @@ SamSiteModel* SamSiteModel::deserialize(const JsonValue& json)
 		throw std::runtime_error("SAM site gridNos must be 2 adjacent tiles");
 	}
 
-	return new SamSiteModel(sectorId, gridNoList);
+	auto* const site = new SamSiteModel(sectorId, gridNoList);
+	if (obj.has("launchers"))
+	{
+		auto const launchers = obj["launchers"].toObject();
+		for (auto const& gridNo : launchers["gridNos"].toVec())
+		{
+			site->launcherGridNos.push_back(static_cast<GridNo>(gridNo.toInt()));
+		}
+		site->launcherGraphic = TilesetTileIndexModel::deserialize(launchers["tileGraphic"]);
+	}
+	return site;
 }
 
 void SamSiteModel::validateData(const std::vector<const SamSiteModel*>& models)

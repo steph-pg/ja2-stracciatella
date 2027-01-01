@@ -426,6 +426,11 @@
   //  vanilla setting: false
   "thrown_knives_stay_clean": true,
 
+  //  Show the number of enemies garrisoning a sector while one of your mercs is there to count them.
+  //  It goes back to a question mark once the mercs leave.
+  //  vanilla setting: false
+  "show_garrison_size": true,
+
   //  IMP creation tweaks
   "imp": {
     //  IMP attribute point defaults:
@@ -629,5 +634,27 @@
   //            extra_attachments option is on, so a merc can carry some there.
   //    false - vanilla behaviour, the goggles work forever.
   //  vanilla setting: false
-  "night_goggles_need_batteries": false
+  "night_goggles_need_batteries": false,
+
+  //  Skip the flashing locator on a mine a merc has just spotted and ask about the blue flag right away.
+  //  vanilla setting: false
+  "skip_mine_locator": false,
+
+  //  Show a message box when an enemy radios the first red alert in the sector, seen or not.
+  //  vanilla setting: false
+  "notify_red_alert": false,
+
+  //  Milliseconds a merc waits before trying again after failing to kick in, crowbar or pick a lock.
+  //  They keep trying until it opens, they realize they can't do it, find a trap, lose a usable tool or run
+  //  out of breath. Moving or turning the merc or clicking the lock again stops them. Never repeats in combat or
+  //  with enemies in the sector.
+  //  Set to 0 to try only once.
+  //  vanilla setting: 0
+  "door_retry_delay": 0,
+
+  //  Destroying every missile launcher of a SAM site puts it out of action, just like damaging its computer.
+  //  Enemy reinforcements that repair the computer replace the launchers as well.
+  //  The launchers are listed in strategic-map-sam-sites.json.
+  //  vanilla setting: false
+  "sam_launchers_destructible": false
 }

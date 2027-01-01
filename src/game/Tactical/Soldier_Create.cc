@@ -1805,7 +1805,7 @@ catch (...) { return 0; }
 
 
 //USED BY STRATEGIC AI and AUTORESOLVE
-SOLDIERTYPE* TacticalCreateEnemySoldier(SoldierClass const sc)
+SOLDIERTYPE* TacticalCreateEnemySoldier(SoldierClass const sc, bool const sam_counterattack)
 {
 	if (guiCurrentScreen == AUTORESOLVE_SCREEN && !gfPersistantPBI)
 	{
@@ -1824,6 +1824,7 @@ SOLDIERTYPE* TacticalCreateEnemySoldier(SoldierClass const sc)
 
 	SOLDIERCREATE_STRUCT pp;
 	pp = SOLDIERCREATE_STRUCT{};
+	pp.fSamCounterattack = sam_counterattack;
 	CreateDetailedPlacementGivenBasicPlacementInfo(&pp, &bp);
 
 	if (sc == SOLDIER_CLASS_ELITE)

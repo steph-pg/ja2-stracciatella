@@ -35,6 +35,12 @@
 #include "Civ_Quotes.h"
 #include "Quests.h"
 #include "Queen_Command.h"
+#include "ContentManager.h"
+#include "GameInstance.h"
+#include "MessageBoxScreen.h"
+#include "NewStrings.h"
+#include "ScreenIDs.h"
+#include "policy/GamePolicy.h"
 
 
 constexpr milliseconds AI_DELAY = 100ms;
@@ -1912,6 +1918,11 @@ void HandleInitialRedAlert(INT8 bTeam)
 	if (!gTacticalStatus.Team[bTeam].bAwareOfOpposition)
 	{
 		SLOGD("Enemies on team {} prompted to go on RED ALERT!", bTeam);
+
+		if (bTeam == ENEMY_TEAM && gamepolicy(notify_red_alert))
+		{
+			DoMessageBox(MSG_BOX_BASIC_STYLE, *GCM->getNewString(NS_ENEMY_RED_ALERT), GAME_SCREEN, MSG_BOX_FLAG_OK, NULL, NULL);
+		}
 	}
 
 	// if there is a stealth mission in progress here, and a panic trigger exists
