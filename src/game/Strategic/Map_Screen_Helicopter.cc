@@ -254,10 +254,11 @@ BOOLEAN HandleHeliEnteringSector(const SGPSector& sMap, bool const fNeverLeft)
 		SetSectorFlag(sMap, SF_ALREADY_VISITED);
 	}
 
-	/* Player pays for travel if Skyrider is NOT returning to base (even if empty
-	 * while scouting/going for pickup).  A flight cancelled before it ever left
-	 * covers no ground, so there is nothing to charge for. */
-	if (!fHeliReturnStraightToBase && !fNeverLeft)
+	/* Player pays for every sector flown, including Skyrider's automatic return
+	 * to base; otherwise hovering until he gives up and flies home would be a
+	 * free alternative to ordering him back.  A flight cancelled before it ever
+	 * left covers no ground, so there is nothing to charge for. */
+	if (!fNeverLeft)
 	{
 		// charge cost for flying another sector
 		INT32 iCost;
