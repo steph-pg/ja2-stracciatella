@@ -414,17 +414,22 @@ void CheckForDisabledForGiveItem(void)
 			return;
 		}
 
-		const INT16 sDestGridNo = cur->sGridNo;
-		const INT8  bDestLevel  = cur->bLevel;
+		// A helpless merc does not pass the item, the other one reaches over and takes it
+		const bool         fTaking = IsHelpless(*src);
+		const SOLDIERTYPE* looker  = fTaking ? cur : src;
+		const SOLDIERTYPE* target  = fTaking ? src : cur;
+
+		const INT16 sDestGridNo = target->sGridNo;
+		const INT8  bDestLevel  = target->bLevel;
 
 		// Get distance....
-		const INT16 sDist = PythSpacesAway(src->sGridNo, sDestGridNo);
+		const INT16 sDist = PythSpacesAway(looker->sGridNo, sDestGridNo);
 
-		// is he close enough to see that gridno if he turns his head?
-		const INT16 sDistVisible = DistanceVisible(src, DIRECTION_IRRELEVANT, DIRECTION_IRRELEVANT, sDestGridNo, bDestLevel);
+		// are they close enough to see that gridno if they turn their head?
+		const INT16 sDistVisible = DistanceVisible(looker, DIRECTION_IRRELEVANT, DIRECTION_IRRELEVANT, sDestGridNo, bDestLevel);
 
 		// Check LOS....
-		if (SoldierTo3DLocationLineOfSightTest(src, sDestGridNo, bDestLevel, 3, sDistVisible, TRUE))
+		if (SoldierTo3DLocationLineOfSightTest(looker, sDestGridNo, bDestLevel, 3, sDistVisible, TRUE))
 		{
 			// UNCONSCIOUS GUYS ONLY 1 tile AWAY
 			if (cur->bLife < CONSCIOUSNESS)
@@ -1552,15 +1557,7 @@ static BOOLEAN UIHandleItemPlacement(UINT8 ubHandPos, UINT16 usOldItemIndex, UIN
 	{
 		if ( fDeductPoints )
 		{
-			// Deduct points
-			if ( gpItemPointerSoldier->bLife >= CONSCIOUSNESS )
-			{
-				DeductPoints( gpItemPointerSoldier,  2, 0 );
-			}
-			if ( gpSMCurrentMerc->bLife >= CONSCIOUSNESS )
-			{
-				DeductPoints( gpSMCurrentMerc,  2, 0 );
-			}
+			DeductPointsToPassItem(*gpItemPointerSoldier, *gpSMCurrentMerc, 2);
 		}
 
 		HandleTacticalEffectsOfEquipmentChange( gpSMCurrentMerc, ubHandPos, usOldItemIndex, usNewItemIndex );
@@ -1686,34 +1683,7 @@ static void SMInvClickCallbackPrimary(MOUSE_REGION* pRegion, UINT32 iReason)
 			// These guys are different....
 			fDeductPoints = TRUE;
 
-			// First check points for src guy
-			if ( gpItemPointerSoldier->bLife >= CONSCIOUSNESS )
-			{
-				if ( EnoughPoints( gpItemPointerSoldier, 3, 0, TRUE ) )
-				{
-					fOKToGo = TRUE;
-				}
-			}
-			else
-			{
-				fOKToGo = TRUE;
-			}
-
-			// Should we go on?
-			if ( fOKToGo )
-			{
-				if ( gpSMCurrentMerc->bLife >= CONSCIOUSNESS )
-				{
-					if ( EnoughPoints( gpSMCurrentMerc, 3, 0, TRUE ) )
-					{
-						fOKToGo = TRUE;
-					}
-					else
-					{
-						fOKToGo = FALSE;
-					}
-				}
-			}
+			fOKToGo = EnoughPointsToPassItem(*gpItemPointerSoldier, *gpSMCurrentMerc, 3);
 		}
 
 		if ( fOKToGo )
@@ -3465,34 +3435,7 @@ void KeyRingSlotInvClickCallbackPrimary( MOUSE_REGION * pRegion, UINT32 iReason 
 			// These guys are different....
 			fDeductPoints = TRUE;
 
-			// First check points for src guy
-			if ( gpItemPointerSoldier->bLife >= CONSCIOUSNESS )
-			{
-				if ( EnoughPoints( gpItemPointerSoldier, 2, 0, TRUE ) )
-				{
-					fOKToGo = TRUE;
-				}
-			}
-			else
-			{
-				fOKToGo = TRUE;
-			}
-
-			// Should we go on?
-			if ( fOKToGo )
-			{
-				if ( gpSMCurrentMerc->bLife >= CONSCIOUSNESS )
-				{
-					if ( EnoughPoints( gpSMCurrentMerc, 2, 0, TRUE ) )
-					{
-						fOKToGo = TRUE;
-					}
-					else
-					{
-						fOKToGo = FALSE;
-					}
-				}
-			}
+			fOKToGo = EnoughPointsToPassItem(*gpItemPointerSoldier, *gpItemPopupSoldier, 2);
 		}
 
 		if ( fOKToGo )
@@ -3509,15 +3452,7 @@ void KeyRingSlotInvClickCallbackPrimary( MOUSE_REGION * pRegion, UINT32 iReason 
 
 					if ( fDeductPoints )
 					{
-						// Deduct points
-						if ( gpItemPointerSoldier->bLife >= CONSCIOUSNESS )
-						{
-							DeductPoints( gpItemPointerSoldier,  2, 0 );
-						}
-						if ( gpItemPopupSoldier->bLife >= CONSCIOUSNESS )
-						{
-							DeductPoints( gpItemPopupSoldier,  2, 0 );
-						}
+						DeductPointsToPassItem(*gpItemPointerSoldier, *gpItemPopupSoldier, 2);
 					}
 
 					// Dirty
@@ -3552,15 +3487,7 @@ void KeyRingSlotInvClickCallbackPrimary( MOUSE_REGION * pRegion, UINT32 iReason 
 
 				if ( fDeductPoints )
 				{
-					// Deduct points
-					if ( gpItemPointerSoldier && gpItemPointerSoldier->bLife >= CONSCIOUSNESS )
-					{
-						DeductPoints( gpItemPointerSoldier,  2, 0 );
-					}
-					if ( gpSMCurrentMerc->bLife >= CONSCIOUSNESS )
-					{
-						DeductPoints( gpSMCurrentMerc,  2, 0 );
-					}
+					DeductPointsToPassItem(*gpItemPointerSoldier, *gpItemPopupSoldier, 2);
 				}
 
 				// Dirty

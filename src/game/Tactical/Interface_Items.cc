@@ -2959,7 +2959,11 @@ void DrawItemTileCursor( )
 			}
 
 			// If we are tossing...
-			if (  (sDist <= 1 && gfUIMouseOnValidCatcher == 0) || gfUIMouseOnValidCatcher == 4 )
+			if (gfUIMouseOnValidCatcher == 4 && IsHelpless(*gpItemPointerSoldier))
+			{
+				gsCurrentActionPoints = AP_TAKE_ITEM;
+			}
+			else if (  (sDist <= 1 && gfUIMouseOnValidCatcher == 0) || gfUIMouseOnValidCatcher == 4 )
 			{
 				gsCurrentActionPoints = AP_PICKUP_ITEM;
 			}
@@ -3140,6 +3144,17 @@ static bool IsValidAmmoToReloadRobot(SOLDIERTYPE const& s, OBJECTTYPE const& amm
 }
 
 
+// Whether the merc can be passed an item by clicking on them
+static bool IsValidPassTarget(SOLDIERTYPE const* const tgt, INT16 const sDist)
+{
+	return sDist <= PASSING_ITEM_DISTANCE_OKLIFE &&
+		tgt != NULL &&
+		tgt->bTeam == OUR_TEAM &&
+		!AM_AN_EPC(tgt) &&
+		!(tgt->uiStatusFlags & SOLDIER_VEHICLE);
+}
+
+
 BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 {
 	// Determine what to do
@@ -3166,7 +3181,17 @@ BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 	}
 
 	// Don't allow if our soldier is a # of things...
-	if ( AM_AN_EPC( gpItemPointerSoldier ) || gpItemPointerSoldier->bLife < OKLIFE || gpItemPointerSoldier->bOverTerrainType == DEEP_WATER )
+	if ( AM_AN_EPC( gpItemPointerSoldier ) || gpItemPointerSoldier->bOverTerrainType == DEEP_WATER )
+	{
+		return( FALSE );
+	}
+
+	// A helpless merc can't throw, drop or give anything, but others can take the item
+	bool const fTaking = IsHelpless(*gpItemPointerSoldier);
+	if (fTaking && (
+		gUIFullTarget == gpItemPointerSoldier ||
+		!IsValidPassTarget(gUIFullTarget, PythSpacesAway(gpItemPointerSoldier->sGridNo, gusCurMousePos)) ||
+		gUIFullTarget->uiStatusFlags & SOLDIER_ROBOT))
 	{
 		return( FALSE );
 	}
@@ -3191,7 +3216,7 @@ BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 	}
 
 	// Check if we have APs....
-	if ( !EnoughPoints( gpItemPointerSoldier, gsCurrentActionPoints, 0, TRUE ) )
+	if ( !fTaking && !EnoughPoints( gpItemPointerSoldier, gsCurrentActionPoints, 0, TRUE ) )
 	{
 		if ( gfDontChargeAPsToPickup && gsCurrentActionPoints == AP_PICKUP_ITEM )
 		{
@@ -3224,6 +3249,7 @@ BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 		}
 	}
 
+	if (fTaking) fGiveItem = FALSE;
 
 	// Get Pyth spaces away.....
 	sDist = PythSpacesAway( gpItemPointerSoldier->sGridNo, gusCurMousePos );
@@ -3415,17 +3441,13 @@ BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 		sGridNo = usMapPos;
 
 		SOLDIERTYPE* const pSoldier = gUIFullTarget;
-		if (sDist <= PASSING_ITEM_DISTANCE_OKLIFE &&
-			pSoldier != NULL &&
-			pSoldier->bTeam == OUR_TEAM &&
-			!AM_AN_EPC(pSoldier) &&
-			!(pSoldier->uiStatusFlags & SOLDIER_VEHICLE))
+		if (IsValidPassTarget(pSoldier, sDist))
 		{
 			// OK, do the transfer...
 			{
 				{
-					if ( !EnoughPoints( pSoldier, 3, 0, TRUE ) ||
-						!EnoughPoints( gpItemPointerSoldier, 3, 0, TRUE ) )
+					if (IsHelpless(*pSoldier) ||
+						!EnoughPointsToPassItem(*gpItemPointerSoldier, *pSoldier, 3))
 					{
 						return( FALSE );
 					}
@@ -3439,8 +3461,7 @@ BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 					}
 
 					// Charge AP values...
-					DeductPoints( pSoldier, 3, 0 );
-					DeductPoints( gpItemPointerSoldier, 3, 0 );
+					DeductPointsToPassItem(*gpItemPointerSoldier, *pSoldier, 3);
 
 					usItem = gpItemPointer->usItem;
 
@@ -3474,7 +3495,7 @@ BOOLEAN HandleItemPointerClick( UINT16 usMapPos )
 								pSoldier->usPendingAnimation = PASS_OBJECT;
 							}
 
-							if ( gAnimControl[ gpItemPointerSoldier->usAnimState ].ubEndHeight == ANIM_STAND && !MercInWater( gpItemPointerSoldier ) )
+							if ( !fTaking && gAnimControl[ gpItemPointerSoldier->usAnimState ].ubEndHeight == ANIM_STAND && !MercInWater( gpItemPointerSoldier ) )
 							{
 								EVENT_SetSoldierDesiredDirection(gpItemPointerSoldier, OppositeDirection(ubFacingDirection));
 								gpItemPointerSoldier->fTurningUntilDone = TRUE;
