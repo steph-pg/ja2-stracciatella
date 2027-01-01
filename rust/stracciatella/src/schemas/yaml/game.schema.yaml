@@ -1214,6 +1214,14 @@ properties:
       when the sector is left or a game is loaded.
 
       Vanilla setting: `false`
+  sam_site_repair_days:
+    $ref: types/uint8.schema.yaml
+    title: SAM site repair time in days
+    description: |
+      Number of days the enemy needs to repair a broken SAM site in a sector it still controls. No progress is made
+      while your mercs are in the sector. Set to 0 to have SAM sites repaired only by arriving reinforcements.
+
+      Vanilla setting: `0`
 required:
   - extra_hotkeys
   - can_enter_turnbased

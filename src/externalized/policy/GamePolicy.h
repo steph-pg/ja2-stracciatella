@@ -211,6 +211,8 @@ public:
 
 	bool sam_launchers_destructible; // destroying all launchers of a SAM site disables it, like damaging its computer
 
+	uint8_t sam_site_repair_days; // Days the enemy needs to repair a broken SAM site it still holds; vanilla 0 = never
+
 	////////////////////////////////////////////////////////////
 	//
 	////////////////////////////////////////////////////////////

@@ -665,5 +665,10 @@
 
   //  Bullets leave holes in walls. This is only cosmetic, the holes disappear when the sector is left or a game is loaded.
   //  vanilla setting: false
-  "bullet_holes": false
+  "bullet_holes": false,
+
+  //  Number of days the enemy needs to repair a broken SAM site in a sector it still controls. No progress is made while your mercs are in the sector.
+  //  Set to 0 to have SAM sites repaired only by arriving reinforcements.
+  //  vanilla setting: 0
+  "sam_site_repair_days": 0
 }

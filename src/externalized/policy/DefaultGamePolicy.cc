@@ -184,6 +184,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	show_suppression_ap_loss = gp.getOptionalBool("show_suppression_ap_loss", false);
 
 	bullet_holes = gp.getOptionalBool("bullet_holes", false);
+
+	sam_site_repair_days = gp.getOptionalUInt("sam_site_repair_days", 0);
 }
 
 /** Check if a hotkey is enabled. */
