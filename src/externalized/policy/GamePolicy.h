@@ -42,7 +42,6 @@ public:
 	bool f_drop_everything;               /**< Enemy drop all equipment. */
 	bool f_all_dropped_visible;           /**< All dropped equipment is visible right away. */
 	int8_t enemy_ammo_drop_chance;        /**< Chance that enemies drop their spare ammo (0 - 100). */
-	int8_t militia_ammo_drop_chance;      /**< Chance that militia drop their spare ammo (0 - 100). */
 
 	bool multiple_interrupts;             // can interrupt more than once per turn
 

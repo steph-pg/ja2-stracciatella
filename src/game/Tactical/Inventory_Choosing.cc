@@ -24,6 +24,7 @@
 #define ENEMYEQUIPDROPRATE      15 // % of stuff enemies drop equipment
 
 // only 1/10th of what enemies drop...
+#define MILITIAAMMODROPRATE      5 // % of time enemies drop ammunition
 #define MILITIAGRENADEDROPRATE   3 // % of time enemies drop grenades
 #define MILITIAEQUIPDROPRATE     2 // % of stuff enemies drop equipment
 
@@ -1662,7 +1663,7 @@ static void RandomlyChooseWhichItemsAreDroppable(SOLDIERCREATE_STRUCT* pp, INT8 
 	if ( SOLDIER_CLASS_MILITIA( bSoldierClass ) )
 	{
 		// militia (they drop much less stuff)
-		ubAmmoDropRate = gamepolicy(militia_ammo_drop_chance);
+		ubAmmoDropRate = MILITIAAMMODROPRATE;
 		ubGrenadeDropRate = MILITIAGRENADEDROPRATE;
 		ubOtherDropRate = MILITIAEQUIPDROPRATE;
 	}

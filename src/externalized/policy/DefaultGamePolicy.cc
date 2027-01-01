@@ -20,7 +20,6 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	f_drop_everything = gp.getOptionalBool("drop_everything");
 	f_all_dropped_visible = gp.getOptionalBool("all_drops_visible");
 	enemy_ammo_drop_chance = gp.getOptionalInt("enemy_ammo_drop_chance", 50);
-	militia_ammo_drop_chance = gp.getOptionalInt("militia_ammo_drop_chance", 5);
 
 	multiple_interrupts = gp.getOptionalBool("multiple_interrupts");
 

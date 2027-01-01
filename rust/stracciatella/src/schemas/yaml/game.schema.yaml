@@ -104,13 +104,6 @@ properties:
       Chance in % that an enemy soldier drops their spare ammo when they die.
 
       Vanilla setting: `50`
-  militia_ammo_drop_chance:
-    $ref: types/percentage.schema.yaml
-    title: Militia ammo drop chance
-    description: |
-      Chance in % that a militia soldier drops their spare ammo when they die.
-
-      Vanilla setting: `5`
   multiple_interrupts:
     type: boolean
     title: Multiple interrupts
