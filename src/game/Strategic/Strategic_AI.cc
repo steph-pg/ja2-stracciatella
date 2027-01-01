@@ -1982,7 +1982,7 @@ static BOOLEAN SendReinforcementsForGarrison(INT32 iDstGarrisonID, UINT16 usDefe
 
 		//The chance she will send them is related with the strength difference between the
 		//player's force and the queen's.
-		if( ubNumExtraReinforcements && fLimitMaxTroopsAllowable && iReinforcementsApproved == iMaxReinforcementsAllowed )
+		if( ubNumExtraReinforcements && fLimitMaxTroopsAllowable && iReinforcementsApproved == iMaxReinforcementsAllowed && usDefencePoints )
 		{
 			iChance = AssaultWillingness( iDstGarrisonID, iReinforcementsApproved + ubNumExtraReinforcements, usDefencePoints );
 			if( !Chance( iChance ) )
