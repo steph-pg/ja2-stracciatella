@@ -14,6 +14,7 @@
 #include "Overhead.h"
 #include "Random.h"
 #include "RenderWorld.h"
+#include "Render_Fun.h"
 #include "SGPFile.h"
 #include "Soldier_Control.h"
 #include "Soldier_Macros.h"
@@ -29,7 +30,22 @@
 #include <vector>
 
 
-#define FLAMES_STI "sti/tilecache/flames.sti"
+enum FireSize : UINT8
+{
+	FIRE_SMALL,
+	FIRE_MEDIUM,
+	FIRE_LARGE,
+	NUM_FIRE_SIZES
+};
+
+static char const* const gFlameGraphics[NUM_FIRE_SIZES] =
+{
+	"sti/tilecache/flames-small.sti",
+	"sti/tilecache/flames-medium.sti",
+	"sti/tilecache/flames-large.sti"
+};
+
+static char const* const gFireLights[NUM_FIRE_SIZES] = { "Light2", "Light3", "Light4" };
 
 constexpr int NUM_FLAME_FRAMES = 16;
 
@@ -44,7 +60,6 @@ constexpr int FIRE_BREATH_DAMAGE  = 1000;
 
 // A fire close to another one that already gives light doesn't need its own
 constexpr int FIRE_LIGHT_SPACING  = 3;
-#define FIRE_LIGHT "Light4"
 
 constexpr size_t FIRE_SAVE_SIZE   = 12;
 
@@ -52,6 +67,7 @@ struct FIRE
 {
 	GridNo        sGridNo;
 	UINT8         ubTurnsLeft;
+	FireSize      size;
 	SOLDIERTYPE*  owner;
 	UINT32        uiTimeOfLastUpdate;
 	ANITILE*      flames;
@@ -106,27 +122,63 @@ bool IsTileFlammable(GridNo const grid_no)
 }
 
 
-static void AddFire(GridNo const grid_no, UINT8 const turns, SOLDIERTYPE* const owner, UINT32 const last_update)
+static ANITILE* CreateFlames(GridNo const grid_no, FireSize const size)
 {
 	ANITILE_PARAMS a{};
-	a.zCachedFile = FLAMES_STI;
+	a.zCachedFile = gFlameGraphics[size];
 	a.sGridNo     = grid_no;
 	a.ubLevelID   = ANI_STRUCT_LEVEL;
 	a.uiFlags     = ANITILE_FORWARD | ANITILE_LOOPING;
 	a.sDelay      = 70 + Random(30);
 	a.sX          = CenterX(grid_no);
 	a.sY          = CenterY(grid_no);
+	// The walls of a tile are on the edges facing the camera. Lower the flames a
+	// bit, which also puts them behind these walls.
+	a.sZ          = FindStructure(grid_no, STRUCTURE_WALLSTUFF) ? -1 : 0;
 
 	ANITILE* const flames = CreateAnimationTile(&a);
-	if (!flames) return;
+	if (!flames) return nullptr;
 
 	// Don't let all fires flicker in step
 	flames->sCurrentFrame             = Random(NUM_FLAME_FRAMES);
 	flames->pLevelNode->sCurrentFrame = flames->sCurrentFrame;
 
-	gFires.push_back(FIRE{ grid_no, turns, owner, last_update, flames, nullptr });
-	gBurningTiles.set(grid_no);
 	SetRenderFlags(RENDER_FLAG_FULL);
+	return flames;
+}
+
+
+static void AddFire(GridNo const grid_no, UINT8 const turns, FireSize const size, SOLDIERTYPE* const owner, UINT32 const last_update)
+{
+	ANITILE* const flames = CreateFlames(grid_no, size);
+	if (!flames) return;
+
+	gFires.push_back(FIRE{ grid_no, turns, size, owner, last_update, flames, nullptr });
+	gBurningTiles.set(grid_no);
+}
+
+
+// Fires burn down in their last two turns. Call UpdateFireLights() afterwards.
+static void ShrinkFire(FIRE& f)
+{
+	FireSize const size =
+		f.ubTurnsLeft <= 1 ? FIRE_SMALL :
+		f.ubTurnsLeft == 2 ? std::min(f.size, FIRE_MEDIUM) :
+		f.size;
+	if (size == f.size) return;
+
+	ANITILE* const flames = CreateFlames(f.sGridNo, size);
+	if (!flames) return;
+
+	DeleteAniTile(f.flames);
+	f.flames = flames;
+	f.size   = size;
+
+	if (f.light)
+	{
+		LightSpriteDestroy(f.light);
+		f.light = nullptr;
+	}
 }
 
 
@@ -145,14 +197,15 @@ void StartFire(GridNo const grid_no, SOLDIERTYPE* const owner)
 
 	if (gFires.size() >= MAX_FIRES) return;
 
-	SLOGD("Fire starts at {} for {} turns", grid_no, turns);
-	AddFire(grid_no, turns, owner, GetWorldTotalSeconds());
+	FireSize const size = static_cast<FireSize>(Random(NUM_FIRE_SIZES));
+	SLOGD("Fire of size {} starts at {} for {} turns", static_cast<int>(size), grid_no, turns);
+	AddFire(grid_no, turns, size, owner, GetWorldTotalSeconds());
 }
 
 
 static void CreateFireLight(FIRE& f)
 {
-	f.light = LightSpriteCreate(FIRE_LIGHT);
+	f.light = LightSpriteCreate(gFireLights[f.size]);
 	if (!f.light) return;
 	LightSpritePower(f.light, TRUE);
 	LightSpritePosition(f.light, CenterX(f.sGridNo) / CELL_X_SIZE, CenterY(f.sGridNo) / CELL_Y_SIZE);
@@ -162,16 +215,25 @@ static void CreateFireLight(FIRE& f)
 bool UpdateFireLights()
 {
 	bool changed = false;
-	for (FIRE& f : gFires)
+	// The largest fires go first, their light reaches the farthest
+	for (int size = NUM_FIRE_SIZES - 1; size >= 0; --size)
 	{
-		bool const lit = std::any_of(gFires.begin(), gFires.end(), [&f](FIRE const& other)
+		for (FIRE& f : gFires)
 		{
-			return other.light && SpacesAway(other.sGridNo, f.sGridNo) < FIRE_LIGHT_SPACING;
-		});
-		if (lit) continue;
+			if (f.size != size) continue;
 
-		CreateFireLight(f);
-		changed |= f.light != nullptr;
+			// Walls stop light, so a fire in another room doesn't count
+			bool const lit = std::any_of(gFires.begin(), gFires.end(), [&f](FIRE const& other)
+			{
+				return other.light &&
+					gubWorldRoomInfo[other.sGridNo] == gubWorldRoomInfo[f.sGridNo] &&
+					SpacesAway(other.sGridNo, f.sGridNo) < FIRE_LIGHT_SPACING;
+			});
+			if (lit) continue;
+
+			CreateFireLight(f);
+			changed |= f.light != nullptr;
+		}
 	}
 	return changed;
 }
@@ -240,7 +302,7 @@ void DecayFires(UINT32 const uiTime, bool const updateSightings)
 	struct VICTIM { SOLDIERTYPE* soldier; SOLDIERTYPE* owner; };
 	std::vector<VICTIM> victims;
 
-	bool removed = false;
+	bool changed = false;
 	for (auto f = gFires.begin(); f != gFires.end();)
 	{
 		UINT32 turns = 1;
@@ -261,19 +323,21 @@ void DecayFires(UINT32 const uiTime, bool const updateSightings)
 		if (turns < f->ubTurnsLeft)
 		{
 			f->ubTurnsLeft -= turns;
+			ShrinkFire(*f);
+			changed = true;
 			++f;
 		}
 		else
 		{
 			RemoveFire(*f);
 			f       = gFires.erase(f);
-			removed = true;
+			changed = true;
 		}
 	}
 
-	if (removed)
+	if (changed)
 	{
-		// The remaining fires may have relied on the light of those that went out
+		// Fires may have relied on the light of others that shrank or went out
 		UpdateFireLights();
 		SetRenderFlags(RENDER_FLAG_FULL);
 		if (updateSightings) AllTeamsLookForAll(TRUE);
@@ -313,7 +377,8 @@ void SaveFiresToMapTempFile(const SGPSector& sector)
 		INJ_U8(    d, i.ubTurnsLeft)
 		INJ_SOLDIER(d, i.owner)
 		INJ_U32(   d, i.uiTimeOfLastUpdate)
-		INJ_SKIP(  d, 4)
+		INJ_U8(    d, i.size)
+		INJ_SKIP(  d, 3)
 		Assert(d.getConsumed() == lengthof(data));
 		f->write(data, sizeof(data));
 	}
@@ -340,12 +405,14 @@ void LoadFiresFromMapTempFile(const SGPSector& sector)
 		UINT8        turns;
 		SOLDIERTYPE* owner;
 		UINT32       last_update;
+		UINT8        size;
 		DataReader d{data};
 		EXTR_I16(   d, grid_no)
 		EXTR_U8(    d, turns)
 		EXTR_SOLDIER(d, owner)
 		EXTR_U32(   d, last_update)
-		EXTR_SKIP(  d, 4)
+		EXTR_U8(    d, size)
+		EXTR_SKIP(  d, 3)
 		Assert(d.getConsumed() == lengthof(data));
 
 		if (grid_no < 0 || WORLD_MAX <= grid_no || IsTileOnFire(grid_no, 0)) continue;
@@ -353,7 +420,7 @@ void LoadFiresFromMapTempFile(const SGPSector& sector)
 		// Has it burnt out while nobody was here?
 		if (now - last_update >= static_cast<UINT32>(turns * SECONDS_PER_TURN)) continue;
 
-		AddFire(grid_no, turns, owner, last_update);
+		AddFire(grid_no, turns, static_cast<FireSize>(std::min<int>(size, FIRE_LARGE)), owner, last_update);
 	}
 
 	UpdateFireLights();
