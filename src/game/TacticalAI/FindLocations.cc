@@ -1,6 +1,7 @@
 #include "Animation_Control.h"
 #include "Animation_Data.h"
 #include "ArmourModel.h"
+#include "Fire_Effects.h"
 #include "FindLocations.h"
 #include "Handle_Items.h"
 #include "Isometric_Utils.h"
@@ -1351,6 +1352,7 @@ INT16 FindCoverToFireFrom(SOLDIERTYPE* pSoldier, const SOLDIERTYPE* pTarget, INT
 
 			if (!(gpWorldLevelData[sGridNo].uiFlags & MAPELEMENT_REACHABLE)) continue;
 			if (!fHasGasMask && InGas(pSoldier, sGridNo))                    continue;
+			if (IsTileOnFire(sGridNo, pSoldier->bLevel))                     continue;
 			if (sGridNo == pSoldier->sBlackList)                             continue;
 
 			++iCandidates;
@@ -1468,6 +1470,7 @@ INT16 FindCoverTowards(SOLDIERTYPE* pSoldier, INT16 sDestGridNo, INT8 bAction, b
 			if (!(gpWorldLevelData[sGridNo].uiFlags & MAPELEMENT_REACHABLE)) continue;
 			if (Water(sGridNo))                                              continue;
 			if (!fHasGasMask && InGas(pSoldier, sGridNo))                    continue;
+			if (IsTileOnFire(sGridNo, pSoldier->bLevel))                     continue;
 			if (sGridNo == pSoldier->sBlackList)                             continue;
 			if (iRoamRange < MAX_ROAMING_RANGE && sOrigin != NOWHERE &&
 				SpacesAway(sOrigin, sGridNo) > iRoamRange)                     continue;

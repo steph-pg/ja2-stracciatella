@@ -1,5 +1,6 @@
 #include "LightEffects.h"
 
+#include "Fire_Effects.h"
 #include "Game_Clock.h"
 #include "Lighting.h"
 #include "LightTemplate.h"
@@ -175,7 +176,7 @@ void UpdateLightCoverageOnStructureChange(GridNo structGridNo, UINT8 rangeExtens
 		{
 			UpdateLightingSprite(parentLightEffect);
 		}
-		else
+		else if (!RefreshFireLight(lSpr))
 		{
 			ST::string sprName = lSpr->light_template->internalName;
 			LightSpriteDestroy(lSpr);

@@ -667,6 +667,11 @@
   //  vanilla setting: false
   "bullet_holes": false,
 
+  //  Chance in percent that an explosion sets wood, furniture or cloth on a tile it hits on fire. Fires burn for 3 to 5 turns, give light
+  //  and hurt everyone in them. They don't spread and don't destroy anything. Set to 0 for no fires.
+  //  vanilla setting: 0
+  "explosion_fire_chance": 0,
+
   //  Number of days the enemy needs to repair a broken SAM site in a sector it still controls. No progress is made while your mercs are in the sector.
   //  Set to 0 to have SAM sites repaired only by arriving reinforcements.
   //  vanilla setting: 0

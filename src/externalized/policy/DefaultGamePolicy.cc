@@ -185,6 +185,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 
 	bullet_holes = gp.getOptionalBool("bullet_holes", false);
 
+	explosion_fire_chance = gp.getOptionalUInt("explosion_fire_chance", 0);
+
 	sam_site_repair_days = gp.getOptionalUInt("sam_site_repair_days", 0);
 }
 

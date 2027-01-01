@@ -199,6 +199,8 @@ public:
 
 	bool bullet_holes; // Bullets leave cosmetic holes in walls
 
+	uint8_t explosion_fire_chance; // Chance in % that an explosion sets a tile with something flammable on fire; vanilla 0 = never
+
 	uint8_t alcohol_crash_morale_loss; // Morale lost each time an alcohol buzz wears off, once per level of drunkenness (vanilla 10)
 
 	bool night_goggles_need_batteries; // true: night vision goggles only work while batteries are attached to them, and every engagement fought in the dark drains those. false: vanilla, they always work
