@@ -2423,7 +2423,7 @@ UINT32 CalcChanceToHitGun(SOLDIERTYPE *pSoldier, UINT16 sGridNo, UINT8 ubAimTime
 			LightTrueLevel(sGridNo, pSoldier->bTargetLevel) < NORMAL_LIGHTLEVEL_DAY)
 		{
 			// decrease effective range by 10% when using sungoggles (w or w/o scope)
-			iSightRange -= iRange / 10; //basically, +1% to hit per every 2 squares
+			iSightRange -= ScaleGogglesBonus(*pSoldier, SUNGOGGLES, iRange / 10); //basically, +1% to hit per every 2 squares
 		}
 
 		bAttachPos = FindAttachment( pInHand, SNIPERSCOPE );
@@ -3860,7 +3860,7 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT16 sGridNo, UINT8 ubAimTi
 		LightTrueLevel(sGridNo, pSoldier->bTargetLevel) < NORMAL_LIGHTLEVEL_DAY)
 	{
 		// decrease effective range by 10% when using sungoggles (w or w/o scope)
-		iRange -= iRange / 10;	//basically, +1% to hit per every 2 squares
+		iRange -= ScaleGogglesBonus(*pSoldier, SUNGOGGLES, iRange / 10);	//basically, +1% to hit per every 2 squares
 	}
 
 	// ADJUST FOR RANGE

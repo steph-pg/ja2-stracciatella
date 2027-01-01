@@ -3605,12 +3605,31 @@ constexpr INT8 BATTERY_DRAIN_PER_FIGHT = 10;
 constexpr INT8 SPENT_BATTERIES_STATUS = 2;
 
 
-// Night vision gear only works while it is worn, which is one of the two head slots.
-static INT8 FindWornNightGear(SOLDIERTYPE const& s, UINT16 const usItem)
+// Goggles only work while they are worn, which is one of the two head slots.
+static INT8 FindWornGoggles(SOLDIERTYPE const& s, UINT16 const usItem)
 {
 	if (s.inv[HEAD1POS].usItem == usItem) return HEAD1POS;
 	if (s.inv[HEAD2POS].usItem == usItem) return HEAD2POS;
 	return NO_SLOT;
+}
+
+
+static bool AreGogglesBroken(OBJECTTYPE const& goggles)
+{
+	return goggles.bStatus[0] < USABLE;
+}
+
+
+INT32 ScaleGogglesBonus(SOLDIERTYPE const& s, UINT16 const usItem, INT32 const bonus)
+{
+	INT8 const bSlot = FindWornGoggles(s, usItem);
+	if (bSlot == NO_SLOT) return bonus; // the robot has built-in night vision
+
+	INT8 const bStatus = s.inv[bSlot].bStatus[0];
+	if (bStatus < USABLE) return 0;
+	if (bStatus < 40) return (bonus + 3) / 4;
+	if (bStatus < 70) return (bonus + 1) / 2;
+	return bonus;
 }
 
 
@@ -3630,8 +3649,8 @@ void LoadNightGearWithBatteries(OBJECTTYPE& gear)
 
 bool IsWearingPoweredNightGear(SOLDIERTYPE const& s, UINT16 const usItem)
 {
-	INT8 const bSlot = FindWornNightGear(s, usItem);
-	if (bSlot == NO_SLOT) return false;
+	INT8 const bSlot = FindWornGoggles(s, usItem);
+	if (bSlot == NO_SLOT || AreGogglesBroken(s.inv[bSlot])) return false;
 
 	if (!gamepolicy(night_goggles_need_batteries)) return true;
 
@@ -3658,8 +3677,8 @@ void DrainNightVisionBatteries(SOLDIERTYPE& s)
 	{
 		if (!NightGearWasOfUse(usItem)) continue;
 
-		INT8 const bSlot = FindWornNightGear(s, usItem);
-		if (bSlot == NO_SLOT) continue;
+		INT8 const bSlot = FindWornGoggles(s, usItem);
+		if (bSlot == NO_SLOT || AreGogglesBroken(s.inv[bSlot])) continue;
 
 		OBJECTTYPE& gear = s.inv[bSlot];
 		INT8 const bBatteries = FindAttachment(&gear, BATTERIES);

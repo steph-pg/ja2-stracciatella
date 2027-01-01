@@ -1047,11 +1047,7 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 		if (IsWearingHeadGear(*pSoldier, SUNGOGGLES))
 		{
 			// increase sighting distance by up to 2 tiles
-			sDistVisible++;
-			if (bLightLevel < NORMAL_LIGHTLEVEL_DAY - 1)
-			{
-				sDistVisible++;
-			}
+			sDistVisible += ScaleGogglesBonus(*pSoldier, SUNGOGGLES, bLightLevel < NORMAL_LIGHTLEVEL_DAY - 1 ? 2 : 1);
 		}
 	}
 	else if (bLightLevel > NORMAL_LIGHTLEVEL_DAY + 5)
@@ -1066,20 +1062,20 @@ INT16 DistanceVisible(const SOLDIERTYPE* pSoldier, INT8 bFacingDir, INT8 bSubjec
 					// when it gets really dark, light-intensification goggles become less effective
 					if ( bLightLevel < NORMAL_LIGHTLEVEL_NIGHT + 3 )
 					{
-						sDistVisible += (NIGHTSIGHTGOGGLES_BONUS / 2);
+						sDistVisible += ScaleGogglesBonus(*pSoldier, NIGHTGOGGLES, NIGHTSIGHTGOGGLES_BONUS / 2);
 					}
 					// else no help at all!
 				}
 				else
 				{
-					sDistVisible += NIGHTSIGHTGOGGLES_BONUS;
+					sDistVisible += ScaleGogglesBonus(*pSoldier, NIGHTGOGGLES, NIGHTSIGHTGOGGLES_BONUS);
 				}
 
 			}
 			// UV goggles only function above ground... ditto for bloodcats
 			else if (gWorldSector.z == 0)
 			{
-				sDistVisible += UVGOGGLES_BONUS;
+				sDistVisible += ScaleGogglesBonus(*pSoldier, UVGOGGLES, UVGOGGLES_BONUS);
 			}
 
 		}
