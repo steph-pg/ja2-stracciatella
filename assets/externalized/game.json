@@ -262,6 +262,10 @@
 
   "enable_stat_healing": false,
 
+  //  Highest status in % that mercs can repair items to. Repair shops still repair to 100%.
+  //  vanilla setting: 100
+  "merc_repair_cap": 100,
+
   //  Settings for newly started campaigns.
   //  Most probably you do not need to change these unless you are running a full conversion mod.
   "campaign": {

@@ -1,6 +1,7 @@
 #include "DefaultGamePolicy.h"
 #include "Types.h"
 #include "Input.h"
+#include <algorithm>
 
 DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 {
@@ -100,6 +101,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	unhired_merc_deaths_hard = gp.getOptionalInt("unhired_merc_deaths_hard", 3);
 
 	enable_stat_healing = gp.getOptionalBool("enable_stat_healing", false);
+	merc_repair_cap = std::clamp(gp.getOptionalInt("merc_repair_cap", 100), 0, 100);
 
 	auto campaign = gp["campaign"].toObject();
 	ST::string sector_string = campaign.getOptionalString("start_sector");
