@@ -1,4 +1,5 @@
 #include "Explosion_Control.h"
+#include "Bullet_Holes.h"
 
 #include "AI.h"
 #include "Action_Items.h"
@@ -310,6 +311,7 @@ static void ReplaceWall(GridNo const grid_no, Orientation orientation, INT16 con
 	}
 
 	UINT16 const new_idx = GetTileIndexFromTypeSubIndex(tileType, sub_idx);
+	RemoveBulletHoles(grid_no);
 	ApplyMapChangesToMapTempFile app;
 	RemoveStructFromLevelNode(grid_no, node);
 	AddWallToStructLayer(grid_no, new_idx, TRUE);
@@ -497,6 +499,7 @@ static bool ExplosiveDamageStructureAtGridNo(STRUCTURE* const pCurrent, STRUCTUR
 			/* ATE
 			 * Remove any decals in tile
 			 * Use tile database for this as apposed to stuct data */
+			RemoveBulletHoles(base_grid_no);
 			RemoveAllStructsOfTypeRange(base_grid_no, FIRSTWALLDECAL, FOURTHWALLDECAL);
 			RemoveAllStructsOfTypeRange(base_grid_no, FIFTHWALLDECAL, EIGTHWALLDECAL);
 		}

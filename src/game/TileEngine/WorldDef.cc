@@ -1,4 +1,5 @@
 #include "WorldDef.h"
+#include "Bullet_Holes.h"
 #include "Animated_ProgressBar.h"
 #include "Buildings.h"
 #include "ContentManager.h"
@@ -2200,6 +2201,7 @@ void TrashWorld(void)
 	}
 
 	RemoveCorpses();
+	RemoveAllBulletHoles();
 	DeleteAniTiles();
 
 	// Kill both soldier init lists.

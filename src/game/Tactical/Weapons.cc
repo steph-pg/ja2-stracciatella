@@ -37,6 +37,7 @@
 #include "Random.h"
 #include "Vehicles.h"
 #include "Bullets.h"
+#include "Bullet_Holes.h"
 #include "Morale.h"
 #include "Meanwhile.h"
 #include "GameSettings.h"
@@ -1902,6 +1903,8 @@ void StructureHit(BULLET* const pBullet, const UINT16 usStructureID, const INT32
 		}
 		else
 		{
+			if (pStructure) AddBulletHole(*pBullet, *pStructure, fStopped);
+
 			if (!fStopped || !DoSpecialEffectAmmoMiss(attacker, sGridNo, sXPos, sYPos, sZPos, FALSE, TRUE, pBullet))
 			{
 				if ( sZPos == 0 )

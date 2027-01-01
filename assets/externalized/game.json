@@ -661,5 +661,9 @@
 
   //  Show the APs lost to suppression fire above the soldier, the way damage is shown.
   //  vanilla setting: false
-  "show_suppression_ap_loss": true
+  "show_suppression_ap_loss": true,
+
+  //  Bullets leave holes in walls. This is only cosmetic, the holes disappear when the sector is left or a game is loaded.
+  //  vanilla setting: false
+  "bullet_holes": false
 }

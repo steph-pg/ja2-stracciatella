@@ -3,6 +3,7 @@ file(GLOB LOCAL_JA2_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 set(LOCAL_JA2_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Ambient_Control.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/Buildings.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/Bullet_Holes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/Environment.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/Exit_Grids.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/Explosion_Control.cc

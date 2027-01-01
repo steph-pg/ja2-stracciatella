@@ -182,6 +182,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	sam_launchers_destructible = gp.getOptionalBool("sam_launchers_destructible");
 
 	show_suppression_ap_loss = gp.getOptionalBool("show_suppression_ap_loss", false);
+
+	bullet_holes = gp.getOptionalBool("bullet_holes", false);
 }
 
 /** Check if a hotkey is enabled. */
