@@ -23,6 +23,8 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	f_drop_everything = gp.getOptionalBool("drop_everything");
 	f_all_dropped_visible = gp.getOptionalBool("all_drops_visible");
 	night_vision_reduction_factor = std::clamp(gp.getOptionalDouble("night_vision_reduction_factor", 1.0), 1.0, 1.5);
+	enemy_ammo_drop_chance = gp.getOptionalInt("enemy_ammo_drop_chance", 50);
+	militia_ammo_drop_chance = gp.getOptionalInt("militia_ammo_drop_chance", 5);
 
 	multiple_interrupts = gp.getOptionalBool("multiple_interrupts");
 	muzzle_flashes_reveal_location = gp.getOptionalBool("muzzle_flashes_reveal_location");

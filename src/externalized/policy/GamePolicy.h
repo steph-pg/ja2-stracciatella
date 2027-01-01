@@ -47,6 +47,8 @@ public:
 	bool f_drop_everything;               /**< Enemy drop all equipment. */
 	bool f_all_dropped_visible;           /**< All dropped equipment is visible right away. */
 	double night_vision_reduction_factor; // scales the sight range lost to darkness on the surface (1 - 1.5), vanilla 1
+	int8_t enemy_ammo_drop_chance;        /**< Chance that enemies drop their spare ammo (0 - 100). */
+	int8_t militia_ammo_drop_chance;      /**< Chance that militia drop their spare ammo (0 - 100). */
 
 	bool multiple_interrupts;             // can interrupt more than once per turn
 	bool muzzle_flashes_reveal_location;   // a muzzle flash gives the firer away to the other teams at the flash's extended sighting range, and a silencer hides the flash entirely
