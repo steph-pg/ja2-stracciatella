@@ -37,9 +37,7 @@
 #include "Queen_Command.h"
 #include "ContentManager.h"
 #include "GameInstance.h"
-#include "MessageBoxScreen.h"
 #include "NewStrings.h"
-#include "ScreenIDs.h"
 #include "policy/GamePolicy.h"
 
 
@@ -1919,9 +1917,11 @@ void HandleInitialRedAlert(INT8 bTeam)
 	{
 		SLOGD("Enemies on team {} prompted to go on RED ALERT!", bTeam);
 
-		if (bTeam == ENEMY_TEAM && gamepolicy(notify_red_alert))
+		// Only when attacking: the enemy never retakes underground sectors
+		bool const fAttacking = gWorldSector.z != 0 || StrategicMap[gWorldSector.AsStrategicIndex()].fEnemyControlled;
+		if (bTeam == ENEMY_TEAM && fAttacking && gamepolicy(notify_red_alert))
 		{
-			DoMessageBox(MSG_BOX_BASIC_STYLE, *GCM->getNewString(NS_ENEMY_RED_ALERT), GAME_SCREEN, MSG_BOX_FLAG_OK, NULL, NULL);
+			BeginUIMessage(FALSE, *GCM->getNewString(NS_ENEMY_RED_ALERT));
 		}
 	}
 

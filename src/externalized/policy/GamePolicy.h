@@ -206,7 +206,7 @@ public:
 
 	bool skip_mine_locator; // ask about the blue flag without flashing the spotted mine first
 
-	bool notify_red_alert; // show a message box when an enemy radios the first red alert in the sector
+	bool notify_red_alert; // briefly show a message when an enemy radios the first red alert in a sector under attack by the player
 
 	uint16_t door_retry_delay; // ms between repeated attempts to kick in, crowbar or pick a lock; 0 = single attempt, as vanilla
 

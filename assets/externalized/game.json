@@ -645,7 +645,7 @@
   //  vanilla setting: false
   "skip_mine_locator": false,
 
-  //  Show a message box when an enemy radios the first red alert in the sector, seen or not.
+  //  Briefly show a message when an enemy radios the first red alert in a sector the player is attacking, seen or not.
   //  vanilla setting: false
   "notify_red_alert": false,
 

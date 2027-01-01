@@ -1168,7 +1168,7 @@ properties:
     type: boolean
     title: Notify about the enemy red alert
     description: |
-      Show a message box when an enemy radios the first red alert in the sector, seen or not.
+      Briefly show a message when an enemy radios the first red alert in a sector the player is attacking, seen or not.
 
       Vanilla setting: `false`
   door_retry_delay:
