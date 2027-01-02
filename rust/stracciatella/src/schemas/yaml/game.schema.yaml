@@ -1210,8 +1210,7 @@ properties:
     type: boolean
     title: Bullet holes in walls
     description: |
-      Bullets leave holes in walls. This is only cosmetic, the holes disappear
-      when the sector is left or a game is loaded.
+      Bullets leave holes in walls. This is only cosmetic.
 
       Vanilla setting: `false`
 required:

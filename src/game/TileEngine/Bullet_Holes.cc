@@ -1,15 +1,19 @@
 #include "Bullet_Holes.h"
 
 #include "Bullets.h"
+#include "Campaign_Types.h"
 #include "GameInstance.h"
 #include "ContentManager.h"
 #include "GamePolicy.h"
 #include "Isometric_Utils.h"
 #include "LOS.h"
+#include "LoadSaveData.h"
 #include "Random.h"
 #include "RenderWorld.h"
+#include "SGPFile.h"
 #include "Structure.h"
 #include "Structure_Internals.h"
+#include "Tactical_Save.h"
 #include "TileDef.h"
 #include "Tile_Animation.h"
 #include "WorldDef.h"
@@ -28,11 +32,16 @@ enum HoleMaterial
 {
 	HOLE_WOOD,
 	HOLE_STONE,
-	HOLE_METAL
+	HOLE_METAL,
+	NUM_HOLE_MATERIALS
 };
+
+constexpr int NUM_HOLE_FRAMES = NUM_HOLE_MATERIALS * NUM_HOLE_VARIANTS;
 
 constexpr size_t MAX_HOLES_PER_WALL = 12;
 constexpr size_t MAX_HOLES          = 400;
+
+constexpr size_t HOLE_SAVE_SIZE     = 10;
 
 // Keep holes off the edges of the wall
 constexpr double MIN_HOLE_HEIGHT = 4;
@@ -85,6 +94,31 @@ static void EnforceLimits(GridNo const grid_no)
 }
 
 
+static void CreateHole(GridNo const grid_no, INT16 const x, INT16 const y, INT16 const z, INT16 const frame)
+{
+	EnforceLimits(grid_no);
+
+	ANITILE_PARAMS a{};
+	a.zCachedFile = BULLET_HOLES_STI;
+	a.sGridNo     = grid_no;
+	a.ubLevelID   = ANI_STRUCT_LEVEL;
+	a.uiFlags     = ANITILE_PAUSED | ANITILE_WALL_DECAL;
+	a.sStartFrame = frame;
+	a.sX          = x;
+	a.sY          = y;
+	a.sZ          = z;
+
+	ANITILE* const hole = CreateAnimationTile(&a);
+	if (!hole) return;
+
+	// It never changes, so let it be drawn together with the wall
+	hole->pLevelNode->uiFlags &= ~(LEVELNODE_LASTDYNAMIC | LEVELNODE_UPDATESAVEBUFFERONCE);
+	gBulletHoles.push_back(hole);
+
+	SetRenderFlags(RENDER_FLAG_FULL);
+}
+
+
 void AddBulletHole(BULLET const& b, STRUCTURE const& wall, bool const fStopped)
 {
 	if (!gamepolicy(bullet_holes)) return;
@@ -129,26 +163,13 @@ void AddBulletHole(BULLET const& b, STRUCTURE const& wall, bool const fStopped)
 	double const height = CONVERT_HEIGHTUNITS_TO_PIXELS(z) - gpWorldLevelData[wall.sGridNo].sHeight;
 	if (height < MIN_HOLE_HEIGHT || MAX_HOLE_HEIGHT < height) return;
 
-	EnforceLimits(wall.sGridNo);
+	INT16 const frame = GetHoleMaterial(wall) * NUM_HOLE_VARIANTS + Random(NUM_HOLE_VARIANTS);
 
-	ANITILE_PARAMS a{};
-	a.zCachedFile = BULLET_HOLES_STI;
-	a.sGridNo     = wall.sGridNo;
-	a.ubLevelID   = ANI_STRUCT_LEVEL;
-	a.uiFlags     = ANITILE_PAUSED | ANITILE_WALL_DECAL;
-	a.sStartFrame = GetHoleMaterial(wall) * NUM_HOLE_VARIANTS + Random(NUM_HOLE_VARIANTS);
-	a.sX          = static_cast<INT16>(std::lround(x));
-	a.sY          = static_cast<INT16>(std::lround(y));
-	a.sZ          = static_cast<INT16>(std::lround(height));
-
-	ANITILE* const hole = CreateAnimationTile(&a);
-	if (!hole) return;
-
-	// It never changes, so let it be drawn together with the wall
-	hole->pLevelNode->uiFlags &= ~(LEVELNODE_LASTDYNAMIC | LEVELNODE_UPDATESAVEBUFFERONCE);
-	gBulletHoles.push_back(hole);
-
-	SetRenderFlags(RENDER_FLAG_FULL);
+	CreateHole(wall.sGridNo,
+		static_cast<INT16>(std::lround(x)),
+		static_cast<INT16>(std::lround(y)),
+		static_cast<INT16>(std::lround(height)),
+		frame);
 }
 
 
@@ -173,4 +194,72 @@ void RemoveAllBulletHoles()
 {
 	for (ANITILE* const i : gBulletHoles) DeleteAniTile(i);
 	gBulletHoles.clear();
+}
+
+
+void SaveBulletHolesToMapTempFile(const SGPSector& sector)
+{
+	ST::string const filename = GetMapTempFileName(SF_BULLET_HOLES_TEMP_FILE_EXISTS, sector);
+	GCM->tempFiles()->deleteFile(filename);
+
+	if (gBulletHoles.empty())
+	{
+		ReSetSectorFlag(sector, SF_BULLET_HOLES_TEMP_FILE_EXISTS);
+		return;
+	}
+
+	AutoSGPFile f(GCM->tempFiles()->openForWriting(filename, true));
+
+	UINT32 const count = static_cast<UINT32>(gBulletHoles.size());
+	f->write(&count, sizeof(count));
+	for (ANITILE const* const i : gBulletHoles)
+	{
+		BYTE data[HOLE_SAVE_SIZE];
+		DataWriter d{data};
+		INJ_I16(d, i->sGridNo)
+		INJ_I16(d, i->sRelativeX)
+		INJ_I16(d, i->sRelativeY)
+		INJ_I16(d, i->pLevelNode->sRelativeZ)
+		INJ_I16(d, i->sStartFrame)
+		Assert(d.getConsumed() == lengthof(data));
+		f->write(data, sizeof(data));
+	}
+
+	SetSectorFlag(sector, SF_BULLET_HOLES_TEMP_FILE_EXISTS);
+}
+
+
+void LoadBulletHolesFromMapTempFile(const SGPSector& sector)
+{
+	RemoveAllBulletHoles();
+	if (!gamepolicy(bullet_holes)) return;
+
+	AutoSGPFile f(GCM->tempFiles()->openForReading(GetMapTempFileName(SF_BULLET_HOLES_TEMP_FILE_EXISTS, sector)));
+
+	UINT32 count;
+	f->read(&count, sizeof(count));
+	for (UINT32 i = 0; i != count; ++i)
+	{
+		BYTE data[HOLE_SAVE_SIZE];
+		f->read(data, sizeof(data));
+
+		INT16 grid_no;
+		INT16 x;
+		INT16 y;
+		INT16 z;
+		INT16 frame;
+		DataReader d{data};
+		EXTR_I16(d, grid_no)
+		EXTR_I16(d, x)
+		EXTR_I16(d, y)
+		EXTR_I16(d, z)
+		EXTR_I16(d, frame)
+		Assert(d.getConsumed() == lengthof(data));
+
+		if (grid_no < 0 || WORLD_MAX <= grid_no) continue;
+		if (frame < 0 || NUM_HOLE_FRAMES <= frame) continue;
+		if (!FindStructure(grid_no, STRUCTURE_WALL)) continue;
+
+		CreateHole(grid_no, x, y, z, frame);
+	}
 }
