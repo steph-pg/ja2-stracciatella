@@ -6,7 +6,6 @@
 #include "ContentManager.h"
 #include "GamePolicy.h"
 #include "Isometric_Utils.h"
-#include "LOS.h"
 #include "LoadSaveData.h"
 #include "Random.h"
 #include "RenderWorld.h"
@@ -19,7 +18,6 @@
 #include "WorldDef.h"
 
 #include <algorithm>
-#include <cmath>
 #include <deque>
 
 
@@ -44,8 +42,8 @@ constexpr size_t MAX_HOLES          = 400;
 constexpr size_t HOLE_SAVE_SIZE     = 10;
 
 // Keep holes off the edges of the wall
-constexpr double MIN_HOLE_HEIGHT = 4;
-constexpr double MAX_HOLE_HEIGHT = WALL_HEIGHT - 4;
+constexpr int MIN_HOLE_HEIGHT = 4;
+constexpr int MAX_HOLE_HEIGHT = WALL_HEIGHT - 4;
 
 // Oldest first
 static std::deque<ANITILE*> gBulletHoles;
@@ -130,18 +128,10 @@ void AddBulletHole(BULLET const& b, STRUCTURE const& wall, bool const fStopped)
 	bool const left = wall.ubWallOrientation & ORIENT_LEFT;
 	if (!left && !(wall.ubWallOrientation & ORIENT_RIGHT)) return;
 
-	double const scale = FIXEDPT_FRACTIONAL_RESOLUTION;
-	double const dx = b.qIncrX / scale;
-	double const dy = b.qIncrY / scale;
-	double const dz = b.qIncrZ / scale;
-	double       x  = b.qCurrX / scale;
-	double       y  = b.qCurrY / scale;
-	double       z  = b.qCurrZ / scale;
-
 	/* Left walls are on the south edge of their tile and right walls on the east
 	 * edge. Only these sides face the camera, so a bullet from behind has to get
 	 * through the wall to leave a visible hole. */
-	double const towards_camera = left ? dy : dx;
+	FIXEDPT const towards_camera = left ? b.qIncrY : b.qIncrX;
 	if (towards_camera == 0)             return;
 	if (towards_camera > 0 && fStopped)  return;
 
@@ -149,27 +139,17 @@ void AddBulletHole(BULLET const& b, STRUCTURE const& wall, bool const fStopped)
 	INT16 tile_y;
 	ConvertGridNoToCellXY(wall.sGridNo, &tile_x, &tile_y);
 
-	// Follow the path of the bullet to where it crosses the surface of the wall
-	double const surface = (left ? tile_y : tile_x) + CELL_X_SIZE;
-	double const steps   = (surface - (left ? y : x)) / towards_camera;
-	x += dx * steps;
-	y += dy * steps;
-	z += dz * steps;
-
-	// A bullet grazing the wall can cross the surface beyond the end of the wall
-	double const along = left ? x - tile_x : y - tile_y;
-	if (along < 0 || along >= CELL_X_SIZE) return;
-
-	double const height = CONVERT_HEIGHTUNITS_TO_PIXELS(z) - gpWorldLevelData[wall.sGridNo].sHeight;
-	if (height < MIN_HOLE_HEIGHT || MAX_HOLE_HEIGHT < height) return;
+	/* Most shots are nearly level and would all leave their holes at the same
+	 * height, so spread them over the whole wall instead */
+	INT16 const along   = Random(CELL_X_SIZE);
+	INT16 const surface = CELL_X_SIZE;
+	INT16 const x       = tile_x + (left ? along : surface);
+	INT16 const y       = tile_y + (left ? surface : along);
+	INT16 const height  = MIN_HOLE_HEIGHT + Random(MAX_HOLE_HEIGHT - MIN_HOLE_HEIGHT + 1);
 
 	INT16 const frame = GetHoleMaterial(wall) * NUM_HOLE_VARIANTS + Random(NUM_HOLE_VARIANTS);
 
-	CreateHole(wall.sGridNo,
-		static_cast<INT16>(std::lround(x)),
-		static_cast<INT16>(std::lround(y)),
-		static_cast<INT16>(std::lround(height)),
-		frame);
+	CreateHole(wall.sGridNo, x, y, height, frame);
 }
 
 
