@@ -663,7 +663,7 @@
   //  vanilla setting: false
   "show_suppression_ap_loss": true,
 
-  //  Bullets leave holes in walls. This is only cosmetic.
+  //  Bullets leave holes and cracks in walls. This is only cosmetic.
   //  vanilla setting: false
   "bullet_holes": false
 }

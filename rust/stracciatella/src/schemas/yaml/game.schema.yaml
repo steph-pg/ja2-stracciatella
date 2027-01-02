@@ -1210,7 +1210,7 @@ properties:
     type: boolean
     title: Bullet holes in walls
     description: |
-      Bullets leave holes in walls. This is only cosmetic.
+      Bullets leave holes and cracks in walls. This is only cosmetic.
 
       Vanilla setting: `false`
 required:

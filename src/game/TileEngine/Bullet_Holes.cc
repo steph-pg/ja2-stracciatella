@@ -34,7 +34,11 @@ enum HoleMaterial
 	NUM_HOLE_MATERIALS
 };
 
-constexpr int NUM_HOLE_FRAMES = NUM_HOLE_MATERIALS * NUM_HOLE_VARIANTS;
+// After the holes come as many variants of fractures for wood and stone, metal doesn't crack
+constexpr int FIRST_FRACTURE_FRAME = NUM_HOLE_MATERIALS * NUM_HOLE_VARIANTS;
+constexpr int NUM_HOLE_FRAMES      = FIRST_FRACTURE_FRAME + 2 * NUM_HOLE_VARIANTS;
+
+constexpr int FRACTURE_CHANCE      = 35; // in %
 
 constexpr size_t MAX_HOLES_PER_WALL = 12;
 constexpr size_t MAX_HOLES          = 400;
@@ -69,6 +73,13 @@ static HoleMaterial GetHoleMaterial(STRUCTURE const& wall)
 		default:
 			return HOLE_STONE;
 	}
+}
+
+
+static INT16 ChooseFrame(HoleMaterial const material)
+{
+	bool const fracture = material != HOLE_METAL && Random(100) < FRACTURE_CHANCE;
+	return (fracture ? FIRST_FRACTURE_FRAME : 0) + material * NUM_HOLE_VARIANTS + Random(NUM_HOLE_VARIANTS);
 }
 
 
@@ -147,7 +158,7 @@ void AddBulletHole(BULLET const& b, STRUCTURE const& wall, bool const fStopped)
 	INT16 const y       = tile_y + (left ? surface : along);
 	INT16 const height  = MIN_HOLE_HEIGHT + Random(MAX_HOLE_HEIGHT - MIN_HOLE_HEIGHT + 1);
 
-	INT16 const frame = GetHoleMaterial(wall) * NUM_HOLE_VARIANTS + Random(NUM_HOLE_VARIANTS);
+	INT16 const frame = ChooseFrame(GetHoleMaterial(wall));
 
 	CreateHole(wall.sGridNo, x, y, height, frame);
 }
