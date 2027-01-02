@@ -667,8 +667,8 @@
   //  vanilla setting: false
   "bullet_holes": false,
 
-  //  Chance in percent that an explosion sets wood, furniture or cloth on a tile it hits on fire. Fires burn for 3 to 5 turns, give light
-  //  and hurt everyone in them. They don't spread and don't destroy anything. Set to 0 for no fires.
+  //  Chance in percent that an explosion sets wood, furniture or cloth on a tile it hits on fire. Fires burn for 3 to 5 turns, give light,
+  //  smoke and hurt everyone in them. They turn furniture into rubble, but don't spread or destroy walls. Set to 0 for no fires.
   //  vanilla setting: 0
   "explosion_fire_chance": 0,
 

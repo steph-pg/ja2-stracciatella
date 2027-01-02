@@ -8,7 +8,8 @@ struct SOLDIERTYPE;
 
 
 /* Fires left behind by explosions, see explosion_fire_chance. They burn on
- * single ground level tiles for a few turns and hurt everyone in them. */
+ * single ground level tiles for a few turns, hurt everyone in them, fill tiles
+ * around them with smoke and leave only rubble of furniture. */
 
 // Is there something on this tile, or a wall at its edge, that can burn?
 bool IsTileFlammable(GridNo);
@@ -25,7 +26,7 @@ bool IsTileOnFire(GridNo, INT8 level);
 bool CanFireHurtSoldier(SOLDIERTYPE const&);
 void BurnSoldier(SOLDIERTYPE&, SOLDIERTYPE* owner);
 
-// Burn whoever stands in a fire and put out the old ones
+// Burn whoever stands in a fire, renew the smoke and put out the old fires
 void DecayFires(UINT32 uiTime, bool updateSightings);
 
 // If the light belongs to a fire then create it anew and return true
