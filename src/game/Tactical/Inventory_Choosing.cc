@@ -21,7 +21,6 @@
 #include "WeaponModels.h"
 #include "policy/GamePolicy.h"
 
-#define ENEMYAMMODROPRATE       50 // % of time enemies drop ammunition
 #define ENEMYGRENADEDROPRATE    25 // % of time enemies drop grenades
 #define ENEMYEQUIPDROPRATE      15 // % of stuff enemies drop equipment
 
@@ -1707,7 +1706,7 @@ static void RandomlyChooseWhichItemsAreDroppable(SOLDIERCREATE_STRUCT* pp, INT8 
 	else
 	{
 		// enemy army
-		ubAmmoDropRate = ENEMYAMMODROPRATE;
+		ubAmmoDropRate = gamepolicy(enemy_ammo_drop_chance);
 		ubGrenadeDropRate = ENEMYGRENADEDROPRATE;
 		ubOtherDropRate = ENEMYEQUIPDROPRATE;
 	}

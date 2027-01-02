@@ -164,9 +164,13 @@ extern void TurnOffXRayEffects( SOLDIERTYPE * pSoldier );
 // night_goggles_need_batteries policy, or for anything else than night gear.
 void LoadNightGearWithBatteries(OBJECTTYPE& gear);
 
-// Is the soldier wearing that piece of night vision gear, and does it have the
-// power to work? Always true without the night_goggles_need_batteries policy.
+// Is the soldier wearing that piece of night vision gear, in working order and,
+// with the night_goggles_need_batteries policy, powered?
 bool IsWearingPoweredNightGear(SOLDIERTYPE const& s, UINT16 usItem);
+
+// Scales a bonus by the status of the worn goggles: full from 70%, half from 40%,
+// a quarter from 10%, nothing below.
+INT32 ScaleGogglesBonus(SOLDIERTYPE const& s, UINT16 usItem, INT32 bonus);
 
 // Drains the batteries of the night vision gear the soldier wears, after an
 // engagement in which it was of use. Flat batteries are thrown away.

@@ -47,6 +47,7 @@ public:
 	bool f_drop_everything;               /**< Enemy drop all equipment. */
 	bool f_all_dropped_visible;           /**< All dropped equipment is visible right away. */
 	double night_vision_reduction_factor; // scales the sight range lost to darkness on the surface (1 - 1.5), vanilla 1
+	int8_t enemy_ammo_drop_chance;        /**< Chance that enemies drop their spare ammo (0 - 100). */
 
 	bool multiple_interrupts;             // can interrupt more than once per turn
 	bool muzzle_flashes_reveal_location;   // a muzzle flash gives the firer away to the other teams at the flash's extended sighting range, and a silencer hides the flash entirely
@@ -176,6 +177,7 @@ public:
 	uint8_t blast_penetration; // % of blast damage passing an unarmoured wall, closed door or roof (0 = vanilla)
 
 	bool enable_stat_healing;		// Enable ability to heal stats with doctoring
+	int8_t merc_repair_cap;			// Highest status mercs can repair items to (0 - 100)
 
 	bool health_and_morale_affect_assignments; // true: injured mercs work slower on assignments and morale speeds them up or slows them down. false: vanilla, only fatigue matters
 	uint16_t training_speed_modifier;     // % modifier to the training points a merc earns from practice and from being taught by a teammate (100 = vanilla, 200 = twice as fast)
@@ -207,7 +209,7 @@ public:
 
 	bool skip_mine_locator; // ask about the blue flag without flashing the spotted mine first
 
-	bool notify_red_alert; // show a message box when an enemy radios the first red alert in the sector
+	bool notify_red_alert; // briefly show a message when an enemy radios the first red alert in a sector under attack by the player
 
 	uint16_t door_retry_delay; // ms between repeated attempts to kick in, crowbar or pick a lock; 0 = single attempt, as vanilla
 

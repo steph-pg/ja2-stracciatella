@@ -23,6 +23,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	f_drop_everything = gp.getOptionalBool("drop_everything");
 	f_all_dropped_visible = gp.getOptionalBool("all_drops_visible");
 	night_vision_reduction_factor = std::clamp(gp.getOptionalDouble("night_vision_reduction_factor", 1.0), 1.0, 1.5);
+	enemy_ammo_drop_chance = gp.getOptionalInt("enemy_ammo_drop_chance", 50);
 
 	multiple_interrupts = gp.getOptionalBool("multiple_interrupts");
 	muzzle_flashes_reveal_location = gp.getOptionalBool("muzzle_flashes_reveal_location");
@@ -147,6 +148,7 @@ DefaultGamePolicy::DefaultGamePolicy(const JsonValue& json)
 	blast_penetration = gp.getOptionalUInt("blast_penetration", 0);
 
 	enable_stat_healing = gp.getOptionalBool("enable_stat_healing", false);
+	merc_repair_cap = std::clamp(gp.getOptionalInt("merc_repair_cap", 100), 0, 100);
 
 	health_and_morale_affect_assignments = gp.getOptionalBool("health_and_morale_affect_assignments", false);
 	training_speed_modifier = gp.getOptionalUInt("training_speed_modifier", 100);
