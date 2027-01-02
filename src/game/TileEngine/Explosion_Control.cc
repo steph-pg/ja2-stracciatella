@@ -1520,6 +1520,10 @@ void SpreadEffect(const INT16 sGridNo, const UINT8 ubRadius, const UINT16 usItem
 
 	} // end of dir loop
 
+	// Not before the blast is over, the rubble could stop it
+	bool const furniture_burnt = BurnDownFurniture();
+	if (furniture_burnt) fRecompileMovement = TRUE;
+
 	// Recompile movement costs...
 	if ( fRecompileMovement )
 	{
@@ -1540,7 +1544,7 @@ void SpreadEffect(const INT16 sGridNo, const UINT8 ubRadius, const UINT16 usItem
 		UpdateLightCoverageOnStructureChange(sGridNo, ubRadius);
 	}
 
-	if (UpdateFireLights())
+	if (UpdateFireLights() || furniture_burnt)
 	{
 		if (gubElementsOnExplosionQueue)
 		{

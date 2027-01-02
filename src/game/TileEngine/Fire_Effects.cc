@@ -161,8 +161,8 @@ static bool IsPlanks(STRUCTURE const& s)
 // Does a fire on this tile turn the structure into rubble? Walls and doors stay.
 static bool BurnsDown(STRUCTURE const& s)
 {
-	// Large furniture may burn on several tiles. The first fire to go out leaves
-	// planks on all of them, which the other fires must not remove again.
+	// Large furniture may burn on several tiles. The first fire leaves planks on
+	// all of them, which the other fires must not remove again.
 	if (IsPlanks(s)) return false;
 
 	return IsFlammable(s) && !(s.fFlags & (STRUCTURE_WALLSTUFF | STRUCTURE_SWITCH | STRUCTURE_EXPLOSIVE | STRUCTURE_VEHICLE));
@@ -198,9 +198,11 @@ static void AddPlanks(GridNo const grid_no)
 }
 
 
-// Replace everything on the tile that burns down with rubble
-static void BurnDownStructures(GridNo const grid_no)
+// Replace everything on the tile that burns down with rubble. Returns whether
+// there was anything.
+static bool BurnDownStructures(GridNo const grid_no)
 {
+	bool changed = false;
 	for (STRUCTURE* s = gpWorldLevelData[grid_no].pStructureHead; s;)
 	{
 		STRUCTURE* const current = s;
@@ -252,7 +254,17 @@ static void BurnDownStructures(GridNo const grid_no)
 		gTacticalStatus.uiFlags |= NOHIDE_REDUNDENCY;
 		InvalidateWorldRedundency();
 		SetRenderFlags(RENDER_FLAG_FULL);
+		changed = true;
 	}
+	return changed;
+}
+
+
+bool BurnDownFurniture()
+{
+	bool changed = false;
+	for (FIRE const& f : gFires) changed |= BurnDownStructures(f.sGridNo);
+	return changed;
 }
 
 
@@ -510,7 +522,6 @@ void DecayFires(UINT32 const uiTime, bool const updateSightings)
 			GridNo const grid_no = f->sGridNo;
 			RemoveFire(*f);
 			f = gFires.erase(f);
-			BurnDownStructures(grid_no);
 			AddFireSmoke(grid_no, uiTime); // the remains smoulder for a turn
 			changed = true;
 		}
@@ -601,12 +612,11 @@ void LoadFiresFromMapTempFile(const SGPSector& sector)
 
 		if (grid_no < 0 || WORLD_MAX <= grid_no || IsTileOnFire(grid_no, 0)) continue;
 
+		// In older saves furniture is still standing in the fire
+		BurnDownStructures(grid_no);
+
 		// Has it burnt out while nobody was here?
-		if (now - last_update >= static_cast<UINT32>(turns * SECONDS_PER_TURN))
-		{
-			BurnDownStructures(grid_no);
-			continue;
-		}
+		if (now - last_update >= static_cast<UINT32>(turns * SECONDS_PER_TURN)) continue;
 
 		AddFire(grid_no, turns, static_cast<FireSize>(std::min<int>(size, FIRE_LARGE)), owner, last_update);
 	}
