@@ -6,6 +6,7 @@
 #include "Explosion_Control.h"
 #include "GameInstance.h"
 #include "Game_Clock.h"
+#include "Handle_Items.h"
 #include "Isometric_Utils.h"
 #include "Lighting.h"
 #include "LoadSaveData.h"
@@ -15,15 +16,20 @@
 #include "Random.h"
 #include "RenderWorld.h"
 #include "Render_Fun.h"
+#include "SaveLoadMap.h"
 #include "SGPFile.h"
+#include "SmokeEffects.h"
 #include "Soldier_Control.h"
 #include "Soldier_Macros.h"
+#include "StrategicMap.h"
 #include "Structure.h"
 #include "Structure_Internals.h"
 #include "Tactical_Save.h"
+#include "TileDef.h"
 #include "Tile_Animation.h"
 #include "WorldDef.h"
 #include "WorldMan.h"
+#include "World_Items.h"
 
 #include <algorithm>
 #include <bitset>
@@ -61,6 +67,16 @@ constexpr int FIRE_BREATH_DAMAGE  = 1000;
 // A fire close to another one that already gives light doesn't need its own
 constexpr int FIRE_LIGHT_SPACING  = 3;
 
+// Chance in % for each tile next to a fire to fill with smoke, rolled every turn
+constexpr int FIRE_SMOKE_CHANCE   = 25;
+
+// Brown rubble, for things that have no debris of their own
+constexpr INT8 GENERIC_DEBRIS     = 7;
+
+// Piles of broken planks that fit on a single tile
+constexpr UINT16 FIRST_PLANKS     = SECONDDEBRISSTRUCT7;
+constexpr UINT16 LAST_PLANKS      = SECONDDEBRISSTRUCT10;
+
 constexpr size_t FIRE_SAVE_SIZE   = 12;
 
 struct FIRE
@@ -76,6 +92,16 @@ struct FIRE
 
 static std::vector<FIRE>      gFires;
 static std::bitset<WORLD_MAX> gBurningTiles; // for quick lookups by the AI
+
+
+// A tile filled with smoke by a fire nearby, lasts for one turn
+struct FIRE_SMOKE
+{
+	GridNo sGridNo;
+	UINT32 uiTimeCreated;
+};
+
+static std::vector<FIRE_SMOKE> gFireSmoke; // not saved, the fires make new smoke when loaded
 
 
 static bool IsFlammable(STRUCTURE const& s)
@@ -119,6 +145,148 @@ bool IsTileFlammable(GridNo const grid_no)
 	return
 		HasFlammableWall(NewGridNo(grid_no, DirectionInc(NORTH)), ORIENT_LEFT) ||
 		HasFlammableWall(NewGridNo(grid_no, DirectionInc(WEST)),  ORIENT_RIGHT);
+}
+
+
+static bool IsPlanks(STRUCTURE const& s)
+{
+	for (UINT16 i = FIRST_PLANKS; i <= LAST_PLANKS; ++i)
+	{
+		if (gTileDatabase[i].pDBStructureRef == s.pDBStructureRef) return true;
+	}
+	return false;
+}
+
+
+// Does a fire on this tile turn the structure into rubble? Walls and doors stay.
+static bool BurnsDown(STRUCTURE const& s)
+{
+	// Large furniture may burn on several tiles. The first fire to go out leaves
+	// planks on all of them, which the other fires must not remove again.
+	if (IsPlanks(s)) return false;
+
+	return IsFlammable(s) && !(s.fFlags & (STRUCTURE_WALLSTUFF | STRUCTURE_SWITCH | STRUCTURE_EXPLOSIVE | STRUCTURE_VEHICLE));
+}
+
+
+static void AddDebris(GridNo const grid_no, INT8 const debris)
+{
+	if (TypeRangeExistsInObjectLayer(grid_no, FIRSTEXPLDEBRIS, SECONDEXPLDEBRIS)) return;
+
+	UINT16 const tile_idx = debris >= 40 ?
+		GetTileIndexFromTypeSubIndex(SECONDEXPLDEBRIS, debris - 40) :
+		GetTileIndexFromTypeSubIndex(FIRSTEXPLDEBRIS,  debris);
+
+	ApplyMapChangesToMapTempFile app;
+	AddObjectToHead(grid_no, tile_idx + Random(3)); // there are three variants of each
+}
+
+
+// Planks are an obstacle, so there must be nobody and nothing else in the way
+static void AddPlanks(GridNo const grid_no)
+{
+	if (WhoIsThere2(grid_no, 0)) return;
+	if (FindStructure(grid_no, STRUCTURE_BLOCKSMOVES | STRUCTURE_PERSON | STRUCTURE_CORPSE)) return;
+
+	UINT16                  const tile_idx = FIRST_PLANKS + Random(LAST_PLANKS - FIRST_PLANKS + 1);
+	DB_STRUCTURE_REF const* const planks   = gTileDatabase[tile_idx].pDBStructureRef;
+	if (!planks || planks->pDBStructure->ubNumberOfTiles != 1) return; // not the graphics we expect
+	if (!OkayToAddStructureToWorld(grid_no, 0, planks, INVALID_STRUCTURE_ID)) return;
+
+	ApplyMapChangesToMapTempFile app;
+	AddStructToHead(grid_no, tile_idx);
+}
+
+
+// Replace everything on the tile that burns down with rubble
+static void BurnDownStructures(GridNo const grid_no)
+{
+	for (STRUCTURE* s = gpWorldLevelData[grid_no].pStructureHead; s;)
+	{
+		STRUCTURE* const current = s;
+		s = s->pNext;
+		if (!BurnsDown(*current)) continue;
+
+		BOOLEAN_S skip = false;
+		BeforeStructureDamaged(gWorldSector.x, gWorldSector.y, gWorldSector.z, grid_no, current, 0, &skip);
+		if (skip) continue;
+
+		STRUCTURE* const base = FindBaseStructure(current);
+		if (!base) continue;
+
+		OnStructureDamaged(gWorldSector.x, gWorldSector.y, gWorldSector.z, grid_no, current, base->ubHitPoints, TRUE);
+
+		// The next structure may be another part of this one
+		while (s && s->usStructureID == current->usStructureID) s = s->pNext;
+
+		GridNo const base_grid_no = base->sGridNo;
+		INT8   const own_debris   = base->pDBStructureRef->pDBStructure->bDestructionPartner;
+		bool   const blocks_moves = base->fFlags & STRUCTURE_BLOCKSMOVES;
+		std::vector<GridNo> planks;
+		for (auto const* const tile : base->pDBStructureRef->Tiles())
+		{
+			if (tile->fFlags & TILE_ON_ROOF) continue;
+
+			GridNo const tile_grid_no = base_grid_no + tile->sPosRelToBase;
+			AddDebris(tile_grid_no, own_debris > 0 ? own_debris : GENERIC_DEBRIS);
+			// Don't block tiles that were free to walk on
+			if (blocks_moves && !(tile->fFlags & TILE_PASSABLE)) planks.push_back(tile_grid_no);
+
+			// Whatever was on or in it is now lying in the rubble, waiting to be seen
+			PutItemPoolOnGround(tile_grid_no, 0);
+			for (ITEM_POOL const* i = GetItemPool(tile_grid_no, 0); i; i = i->pNext)
+			{
+				WORLDITEM& wi = GetWorldItem(i->iItemIndex);
+				if (wi.bVisible == HIDDEN_IN_OBJECT) wi.bVisible = INVISIBLE;
+			}
+		}
+
+		SLOGD("Structure at {} burns down", base_grid_no);
+		{
+			ApplyMapChangesToMapTempFile app;
+			RemoveStructFromLevelNode(base_grid_no, FindLevelNodeBasedOnStructure(base));
+		}
+		for (GridNo const i : planks) AddPlanks(i);
+
+		RecompileLocalMovementCosts(base_grid_no);
+		gTacticalStatus.uiFlags |= NOHIDE_REDUNDENCY;
+		InvalidateWorldRedundency();
+		SetRenderFlags(RENDER_FLAG_FULL);
+	}
+}
+
+
+static void AddFireSmoke(GridNo const grid_no, UINT32 const now)
+{
+	// Leave the smoke and gas of grenades alone
+	if (GetSmokeEffectOnTile(grid_no, 0) != SmokeEffectID::NOTHING) return;
+
+	SMOKEEFFECT smoke{};
+	smoke.sGridNo    = grid_no;
+	smoke.ubDuration = 2; // less would show it dissipating
+	AddSmokeEffectToTile(&smoke, GCM->getSmokeEffect(SmokeEffectID::SMOKE), grid_no, 0);
+	gFireSmoke.push_back(FIRE_SMOKE{ grid_no, now });
+}
+
+
+static void RemoveFireSmoke(FIRE_SMOKE const& smoke)
+{
+	// Gas may have replaced it
+	if (GetSmokeEffectOnTile(smoke.sGridNo, 0) == SmokeEffectID::SMOKE) RemoveSmokeEffectFromTile(smoke.sGridNo, 0);
+}
+
+
+// Fill random tiles around a fire with smoke
+static void SmokeAround(GridNo const grid_no, UINT32 const now)
+{
+	for (int dir = 0; dir != NUM_WORLD_DIRECTIONS; ++dir)
+	{
+		GridNo const next = NewGridNo(grid_no, DirectionInc(dir));
+		if (next == grid_no || !GridNoOnVisibleWorldTile(next) || IsTileOnFire(next, 0)) continue;
+		// Smoke doesn't pass through walls
+		if (gubWorldRoomInfo[next] != gubWorldRoomInfo[grid_no]) continue;
+		if (Random(100) < FIRE_SMOKE_CHANCE) AddFireSmoke(next, now);
+	}
 }
 
 
@@ -199,7 +367,9 @@ void StartFire(GridNo const grid_no, SOLDIERTYPE* const owner)
 
 	FireSize const size = static_cast<FireSize>(Random(NUM_FIRE_SIZES));
 	SLOGD("Fire of size {} starts at {} for {} turns", static_cast<int>(size), grid_no, turns);
-	AddFire(grid_no, turns, size, owner, GetWorldTotalSeconds());
+	UINT32 const now = GetWorldTotalSeconds();
+	AddFire(grid_no, turns, size, owner, now);
+	SmokeAround(grid_no, now);
 }
 
 
@@ -296,13 +466,20 @@ void BurnSoldier(SOLDIERTYPE& s, SOLDIERTYPE* const owner)
 
 void DecayFires(UINT32 const uiTime, bool const updateSightings)
 {
-	if (gFires.empty()) return;
+	if (gFires.empty() && gFireSmoke.empty()) return;
 
 	// Burning someone may have side effects, so don't touch the fires meanwhile
 	struct VICTIM { SOLDIERTYPE* soldier; SOLDIERTYPE* owner; };
 	std::vector<VICTIM> victims;
 
-	bool changed = false;
+	// Clear the old smoke first, the fires are going to make new one
+	bool changed = std::erase_if(gFireSmoke, [uiTime](FIRE_SMOKE const& smoke)
+	{
+		if (!(gTacticalStatus.uiFlags & INCOMBAT) && uiTime - smoke.uiTimeCreated < SECONDS_PER_TURN) return false;
+		RemoveFireSmoke(smoke);
+		return true;
+	}) != 0;
+
 	for (auto f = gFires.begin(); f != gFires.end();)
 	{
 		UINT32 turns = 1;
@@ -324,13 +501,17 @@ void DecayFires(UINT32 const uiTime, bool const updateSightings)
 		{
 			f->ubTurnsLeft -= turns;
 			ShrinkFire(*f);
+			SmokeAround(f->sGridNo, uiTime);
 			changed = true;
 			++f;
 		}
 		else
 		{
+			GridNo const grid_no = f->sGridNo;
 			RemoveFire(*f);
-			f       = gFires.erase(f);
+			f = gFires.erase(f);
+			BurnDownStructures(grid_no);
+			AddFireSmoke(grid_no, uiTime); // the remains smoulder for a turn
 			changed = true;
 		}
 	}
@@ -351,6 +532,9 @@ void RemoveAllFires()
 {
 	for (FIRE const& f : gFires) RemoveFire(f);
 	gFires.clear();
+
+	for (FIRE_SMOKE const& smoke : gFireSmoke) RemoveFireSmoke(smoke);
+	gFireSmoke.clear();
 }
 
 
@@ -418,10 +602,15 @@ void LoadFiresFromMapTempFile(const SGPSector& sector)
 		if (grid_no < 0 || WORLD_MAX <= grid_no || IsTileOnFire(grid_no, 0)) continue;
 
 		// Has it burnt out while nobody was here?
-		if (now - last_update >= static_cast<UINT32>(turns * SECONDS_PER_TURN)) continue;
+		if (now - last_update >= static_cast<UINT32>(turns * SECONDS_PER_TURN))
+		{
+			BurnDownStructures(grid_no);
+			continue;
+		}
 
 		AddFire(grid_no, turns, static_cast<FireSize>(std::min<int>(size, FIRE_LARGE)), owner, last_update);
 	}
 
+	for (FIRE const& i : gFires) SmokeAround(i.sGridNo, now);
 	UpdateFireLights();
 }
