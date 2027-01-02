@@ -53,6 +53,7 @@ enum SectorFlags
 	SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS  = 0x00200000,	// Temp File starts with l_
 	SF_FIRE_EFFECTS_TEMP_FILE_EXISTS      = 0x00400000,	// Temp File starts with f_
 
+	SF_BULLET_HOLES_TEMP_FILE_EXISTS      = 0x00800000,	// Temp File starts with h_
 	SF_REVEALED_STATUS_TEMP_FILE_EXISTS   = 0x01000000,	// Temp File starts with v_
 	SF_DOOR_STATUS_TEMP_FILE_EXISTS       = 0x02000000,	// Temp File starts with ds_
 	SF_ENEMY_PRESERVED_TEMP_FILE_EXISTS   = 0x04000000,	// Temp File starts with e_

@@ -8,6 +8,7 @@
 #include "Handle_Items.h"
 #include "StrategicMap.h"
 #include "Tactical_Save.h"
+#include "Bullet_Holes.h"
 #include "Campaign_Types.h"
 #include "SaveLoadGame.h"
 #include "WorldDef.h"
@@ -53,6 +54,7 @@ static const SectorFlags sectorFlagBits[] = { SF_ITEM_TEMP_FILE_EXISTS, SF_ROTTI
 	SF_MAP_MODIFICATIONS_TEMP_FILE_EXISTS, SF_DOOR_TABLE_TEMP_FILES_EXISTS,
 	SF_REVEALED_STATUS_TEMP_FILE_EXISTS, SF_DOOR_STATUS_TEMP_FILE_EXISTS,
 	SF_ENEMY_PRESERVED_TEMP_FILE_EXISTS, SF_CIV_PRESERVED_TEMP_FILE_EXISTS,
+	SF_BULLET_HOLES_TEMP_FILE_EXISTS,
 	SF_SMOKE_EFFECTS_TEMP_FILE_EXISTS, SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS,
 	SF_FIRE_EFFECTS_TEMP_FILE_EXISTS };
 
@@ -308,6 +310,7 @@ void SaveCurrentSectorsInformationToTempItemFile()
 	SaveDoorStatusArrayToDoorStatusTempFile(gWorldSector);
 	NewWayOfSavingEnemyAndCivliansToTempFile(gWorldSector, TRUE, FALSE);  // Save the enemies
 	NewWayOfSavingEnemyAndCivliansToTempFile(gWorldSector, FALSE, FALSE); // Save the civilian info
+	SaveBulletHolesToMapTempFile(gWorldSector);
 	SaveSmokeEffectsToMapTempFile(gWorldSector);
 	SaveLightEffectsToMapTempFile(gWorldSector);
 	SaveFiresToMapTempFile(gWorldSector);
@@ -496,6 +499,11 @@ void LoadCurrentSectorsInformationFromTempItemsFile()
 	if (flags & SF_CIV_PRESERVED_TEMP_FILE_EXISTS)
 	{
 		NewWayOfLoadingCiviliansFromTempFile();
+	}
+
+	if (flags & SF_BULLET_HOLES_TEMP_FILE_EXISTS)
+	{
+		LoadBulletHolesFromMapTempFile(gWorldSector);
 	}
 
 	if (flags & SF_SMOKE_EFFECTS_TEMP_FILE_EXISTS)
@@ -1023,6 +1031,7 @@ ST::string GetMapTempFileName(SectorFlags uiType, const SGPSector& sector)
 		case SF_REVEALED_STATUS_TEMP_FILE_EXISTS:   prefix = "v";  break;
 		case SF_DOOR_STATUS_TEMP_FILE_EXISTS:       prefix = "ds"; break;
 		case SF_ENEMY_PRESERVED_TEMP_FILE_EXISTS:   prefix = "e";  break;
+		case SF_BULLET_HOLES_TEMP_FILE_EXISTS:      prefix = "h";  break;
 		case SF_SMOKE_EFFECTS_TEMP_FILE_EXISTS:     prefix = "sm"; break;
 		case SF_LIGHTING_EFFECTS_TEMP_FILE_EXISTS:  prefix = "l";  break;
 		case SF_FIRE_EFFECTS_TEMP_FILE_EXISTS:      prefix = "f";  break;
